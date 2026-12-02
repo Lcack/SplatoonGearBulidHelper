@@ -18,7 +18,6 @@ A Splatoon 3 gear crafting planner. Plain static single-page app — just open `
 
 ```
 index.html                主界面
-data.js                   ⚠️ 个人数据（不入库，见下）
 data/
 ├─ game_data.js           游戏数据（武器、参数、装备、技能、品牌）
 ├─ sendou-objdmg.js       对物伤害数据（取自 sendou.ink）
@@ -27,12 +26,10 @@ data/
 ├─ settings.js            设置页
 ├─ gearlib.js             装备库
 ├─ seed-extra.js          时间线与路线搜索
-├─ i18n.js                双语词典
-├─ baked-*.js             ⚠️ 个人数据（不入库）
-└─ source/                ⚠️ 游戏解包原始文件（不入库，体积大且有版权顾虑）
+└─ i18n.js                双语词典
+       
 assets/                   装备、武器、技能图标
 scripts/                  数据生成脚本
-personal/                 ⚠️ 个人数据目录（被 .gitignore 忽略）
 ```
 
 ## 个人数据 / Personal data
@@ -78,7 +75,7 @@ This project stands on work that is not mine. The following projects, tools and 
   作者：**Sendou**（Sendouc）
   许可：**AGPL-3.0**
 
-  需要说明的是：本项目**没有**复制 sendou.ink 的源代码。它是一个 Remix + React + TypeScript 应用，而这里是纯静态 HTML + 原生 JavaScript，无法直接复用组件。参照的是它的**计算口径和数据结构**，UI 与实现全部重写。
+ 本项目**没有**复制 sendou.ink 的源代码。它是一个 Remix + React + TypeScript 应用，而这里是纯静态 HTML + 原生 JavaScript，无法直接复用组件。参照的是它的**计算口径和数据结构**，UI 与实现全部重写。
 
 - **The stat calculation approach (AP to effect value, ability tables) follows sendou.ink, and the object damage dataset is taken from its public data files.** No source code was copied — this project is plain static HTML/vanilla JS, while sendou.ink is a Remix/React/TypeScript app. Only the calculation conventions and data structures were referenced; all code here is independently written.
 
