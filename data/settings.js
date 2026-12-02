@@ -75,8 +75,35 @@
       var res = D.merge(D.load(), parsed);
       D.save(res.db);
       msg.className = 'hint';
+      msg.style.color = '';
       msg.textContent = '导入成功：新增 ' + res.added + ' 件，更新 ' + res.updated + ' 件';
+
+      /* nxapi 的 splatoon3-seed 导出里带 key / h，直接拿来算种子 */
+      var seedNote = '';
+      if (json.key && json.h != null && window.SEEDKEY) {
+        var skKey = String(json.key);
+        var skH = json.h;
+        var skId = SEEDKEY.decode(skKey, skH);
+        if (skId) {
+          if ($('#skKey')) $('#skKey').value = skKey;
+          if ($('#skH')) $('#skH').value = skH;
+          var r2 = fillSeedsFromKey(skKey, skH, '已从 gear json 读取 SeedKey');
+          if (r2.ok) {
+            seedNote = ' · SeedKey 已保存，自动填充 ' + r2.filled + ' 件种子' +
+              (r2.skipped ? '（跳过已有 ' + r2.skipped + ' 件）' : '');
+          } else {
+            seedNote = ' · SeedKey 解析失败：' + r2.reason;
+          }
+        } else {
+          seedNote = ' · json 里的 key 与 h 校验不通过，未填充种子';
+        }
+      } else if (!json.key || json.h == null) {
+        seedNote = ' · json 里没有 key / h，无法自动算种子';
+      }
+      msg.textContent += seedNote;
+
       render();
+      if (window.GEARLIB) window.GEARLIB.render();
     } catch (e) {
       msg.className = 'hint';
       msg.style.color = '#e06767';
