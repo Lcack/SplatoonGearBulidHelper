@@ -80,6 +80,8 @@ button.ghost{background:transparent}
 .sc.small.empty span{font-size:13px}
 .steps{display:flex;flex-direction:column;gap:4px}
 .step{display:flex;gap:7px;align-items:center;font-size:12.5px;color:#cfd2d7;flex-wrap:wrap}
+.what .step{flex:0 0 100%;width:100%}
+.what{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
 .step input{accent-color:var(--accent);margin:0}
 .step.done{color:var(--muted)}
 .step.done .lbl{text-decoration:line-through}
@@ -143,6 +145,7 @@ details.todocol[open] summary:before{content:'▾ '}
 .todocol{background:rgba(255,255,255,.02);border:1px solid var(--border);border-radius:10px;padding:10px}
 .todocolhead{font-size:12px;color:var(--muted);margin-bottom:8px;display:flex;justify-content:space-between}
 .todocol .row{margin-bottom:8px}
+.statscard:hover{border-color:var(--accent);background:rgba(168,130,255,.08)}
 .lvlcircle{padding:0;border:none;background:none;cursor:pointer;line-height:0}
 .lvlcircle img{width:26px;height:26px;object-fit:contain;border-radius:50%;background:var(--panel2)}
 .lvltext{font-size:12.5px;color:var(--text)}
@@ -850,22 +853,44 @@ function renderTodoStats(){
     '<div class="hint" style="margin-bottom:8px">按每局约 1000 经验估算：喝饮料获得技能算 1 局；喝饮料提升等级按 1 级 2 局、2 级 8 局、3 级 14 局；不喝饮料提升等级不计入。点部位展开明细。</div>' +
     '<div class="todocols">';
   ['头','身','脚'].forEach(function(k){
-    html += '<details class="todocol"><summary class="todocolhead">' + k +
-      '<span class="cnt">' + bySlot[k].total + ' 局</span></summary>';
-    if(!bySlot[k].items.length){
-      html += '<div class="emptyhint">没有需要计数的操作</div>';
-    } else {
-      bySlot[k].items.forEach(function(it){
-        html += '<div class="row" style="font-size:12px;padding:4px 0">' +
-          (it.g.file ? '<img class="face" src="' + img(it.g.file) + '" style="width:26px">' : '') +
-          '<div class="who">' + esc(it.g.name) + '<div class="hint">' + stepBody(it.s) + '</div></div>' +
-          '<b style="margin-left:auto">' + it.n + ' 局</b></div>';
-      });
-    }
-    html += '</details>';
+    html += '<div class="todocol statscard" data-slot="' + k + '" style="cursor:pointer">' +
+      '<div class="todocolhead">' + k + '</div>' +
+      '<div style="font-size:16px;font-weight:700;color:var(--text)">约需 ' + bySlot[k].total + ' 局</div>' +
+      '<div class="hint" style="font-size:11px;margin-top:2px">点击查看明细</div></div>';
   });
   html += '</div></div>';
   box.innerHTML = html;
+  try{
+    if(new URLSearchParams(location.search).get('sim') === 'stats'){
+      setTimeout(function(){ var c = box.querySelector('.statscard'); if(c) c.click(); }, 400);
+    }
+  }catch(e){}
+  box.querySelectorAll('.statscard').forEach(function(card){
+    card.addEventListener('click', function(){
+      showStatsDetail(card.dataset.slot, bySlot[card.dataset.slot]);
+    });
+  });
+}
+function showStatsDetail(slot, data){
+  var old = document.getElementById('statsDetail');
+  if(old) old.remove();
+  var overlay = document.createElement('div');
+  overlay.className = 'rawmodal';
+  overlay.id = 'statsDetail';
+  var rows = (data.items || []).map(function(it){
+    return '<div class="row" style="font-size:12.5px;padding:6px 0;border-bottom:1px solid var(--border)">' +
+      (it.g.file ? '<img class="face" src="' + img(it.g.file) + '" style="width:30px">' : '') +
+      '<div class="who">' + esc(it.g.name) +
+      '<div class="hint" style="display:flex;align-items:center;gap:4px">' + stepBody(it.s) + '</div></div>' +
+      '<b style="margin-left:auto">' + it.n + ' 局</b></div>';
+  }).join('') || '<div class="emptyhint">没有需要计数的操作</div>';
+  overlay.innerHTML = '<div class="rawbox" style="width:min(560px,94vw)">' +
+    '<div class="rawhead"><b>' + slot + ' 部位明细</b><span>共计 ' + data.total + ' 局</span>' +
+    '<button class="ghost" id="statsClose">关闭</button></div>' +
+    '<div style="padding:6px 16px 16px;max-height:70vh;overflow:auto">' + rows + '</div></div>';
+  document.body.appendChild(overlay);
+  document.getElementById('statsClose').addEventListener('click', function(){ overlay.remove(); });
+  overlay.addEventListener('click', function(e){ if(e.target === overlay) overlay.remove(); });
 }
 function renderTodo(){
   renderTodoDrinkChips();
