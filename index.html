@@ -124,6 +124,8 @@ button.ghost{background:transparent}
   padding:10px;background:var(--panel2);border-radius:8px}
 .planrow label{color:var(--muted);font-size:12px}
 .planrow img.pv{width:24px;height:24px;object-fit:contain}
+#atSteps .steplist,.steplist{display:block}
+#atSteps{margin-top:6px}
 .edstepline{display:flex;gap:6px;align-items:center;margin-bottom:6px;font-size:12.5px;
   padding:5px 8px;background:var(--panel2);border-radius:7px;flex-wrap:wrap}
 .edstepline .rm{margin-left:auto;color:#e06767;cursor:pointer;font-size:15px;font-weight:700;padding:0 4px}
@@ -388,7 +390,6 @@ img[src=""],img[src$="/"]{display:none}
     <div class="subnav" id="subnav-tools">
       <div class="nav sub" data-view="calc-build">配装分析</div>
       <div class="nav sub" data-view="calc-object">对物伤害</div>
-      <div class="nav sub" data-view="calc-duel">对枪分析</div>
     </div>
     <div class="nav" data-view="plan">备忘录</div>
     <div class="sidefoot">
@@ -510,10 +511,7 @@ img[src=""],img[src$="/"]{display:none}
       <div id="calcObjectBody"></div>
     </section>
 
-    <section class="view" id="view-calc-duel">
-      <h2>对枪分析</h2>
-      <div id="calcDuelBody"></div>
-    </section>
+
   </main>
 </div>
 

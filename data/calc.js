@@ -7,7 +7,7 @@
   var G = window.GAME_DATA;
   if (!G) { console.warn('GAME_DATA 未加载'); return; }
 
-  var VIEWS = ['calc-seed', 'calc-build', 'calc-object', 'calc-duel'];
+  var VIEWS = ['calc-seed', 'calc-build', 'calc-object'];
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   function esc(s) {
@@ -380,180 +380,6 @@
     return 1 - (frame - s) / (e - s) * (1 - lo);
   }
 
-  function duelCurve(w) {
-    var ctx = weaponCtx(w);
-    var pts = trajectory(ctx);
-    if (!pts) return null;
-    return pts.map(function (p) {
-      return { z: p.z, r: damageRatio(ctx, p.f) };
-    });
-  }
-
-  function damageSegments(w) {
-    var p = w && w.paramKey ? G.weaponParams[w.paramKey] : null;
-    if (!p) return [];
-    var vals = [];
-    ['ValueMax', 'DamageValue', 'HitDamage', 'DirectHitDamageMax'].forEach(function (k) {
-      vals = vals.concat(collectNums(p, k));
-    });
-    var dist = deepFind(p, 'DistanceDamage');
-    if (dist && Array.isArray(dist.DistanceDamage)) {
-      dist.DistanceDamage.forEach(function (d) { if (d && d.Damage) vals.push(d.Damage); });
-    }
-    var uniq = [];
-    vals.forEach(function (v) {
-      var h = Math.round(v / 10 * 10) / 10;
-      if (uniq.indexOf(h) < 0) uniq.push(h);
-    });
-    return uniq.sort(function (a, b) { return b - a; }).slice(0, 4);
-  }
-
-  function duelData(w) {
-    var ctx = weaponCtx(w);
-    var pts = trajectory(ctx);
-    var range = pts ? pts[pts.length - 1].z : null;
-    var interval = null;
-    if (ctx.params) {
-      var wg = deepFind(ctx.params, 'ShotGuideFrame');
-      if (wg && wg.ShotGuideFrame) interval = wg.ShotGuideFrame;
-      var rep = deepFind(ctx.params, 'RepeatFrame');
-      if (rep && rep.RepeatFrame) interval = rep.RepeatFrame;
-    }
-    return {
-      w: w, ctx: ctx, range: range, interval: interval,
-      hits: ctx.damageMax ? Math.ceil(1000 / (ctx.damageMax * 10)) : null,
-      ttk: (ctx.damageMax && interval) ? (Math.ceil(1000 / (ctx.damageMax * 10)) - 1) * interval / 60 : null
-    };
-  }
-
-  var DUEL_COLORS = ['#f5d442', '#6fd3ff', '#8ce99a', '#ff9f68'];
-
-  function duelChart(curves) {
-    var W = 720, H = 240, padL = 34, padB = 26, padT = 14, padR = 12;
-    var maxZ = 30;
-    var iw = W - padL - padR, ih = H - padT - padB;
-    function X(z) { return padL + Math.min(1, z / maxZ) * iw; }
-    function Y(r) { return padT + (1 - Math.min(1.15, r) / 1.15) * ih; }
-    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="duelchart">';
-    for (var gz = 0; gz <= maxZ; gz += 7) {
-      svg += '<line x1="' + X(gz) + '" y1="' + padT + '" x2="' + X(gz) + '" y2="' + (padT + ih) + '" class="grid"/>';
-      svg += '<text x="' + X(gz) + '" y="' + (H - 8) + '" class="axis" text-anchor="middle">' + gz + '</text>';
-    }
-    [0, 0.5, 1].forEach(function (r) {
-      svg += '<line x1="' + padL + '" y1="' + Y(r) + '" x2="' + (padL + iw) + '" y2="' + Y(r) + '" class="grid"/>';
-      svg += '<text x="' + (padL - 6) + '" y="' + (Y(r) + 4) + '" class="axis" text-anchor="end">' + r + '</text>';
-    });
-    curves.forEach(function (pts, i) {
-      if (!pts || !pts.length) return;
-      var d = pts.filter(function (p) { return p.z <= maxZ; })
-        .map(function (p) { return X(p.z).toFixed(1) + ',' + Y(p.r).toFixed(1); }).join(' ');
-      if (d) svg += '<polyline points="' + d + '" fill="none" stroke="' + DUEL_COLORS[i % 4] + '" stroke-width="2.2"/>';
-    });
-    svg += '<text x="' + (padL + iw - 2) + '" y="' + (H - 8) + '" class="axis" text-anchor="end" opacity=".6">距离 z</text>';
-    svg += '</svg>';
-    return svg;
-  }
-
-  var DUEL_SLOTS = ['cdA', 'cdB', 'cdC', 'cdD'];
-
-  function renderDuel() {
-    var root = $('#calcDuelBody');
-    if (!root) return;
-    try { renderDuelInner(); } catch (e) { root.innerHTML = '<pre style="color:#e06767;white-space:pre-wrap">' + (e && e.stack ? e.stack : e) + '</pre>'; }
-  }
-  function renderDuelInner() {
-    var root = $('#calcDuelBody');
-    var items = ['', '', '', ''];
-    root.innerHTML =
-      '<div class="bar col">' +
-      '<div class="frow" style="gap:10px;flex-wrap:wrap">' +
-      DUEL_SLOTS.map(function (id, i) {
-        return '<div class="grp"><label>' + (i + 1) + '</label>' + wselHtml(id, items[i], true) + '</div>';
-      }).join('') +
-      '</div>' +
-      '<div class="frow"><span class="hint">选 1~4 把武器组成队伍，曲线是各武器单发伤害随距离的衰减</span></div>' +
-      '</div>' +
-      '<div id="cdOut" class="calc-out"></div>';
-    DUEL_SLOTS.forEach(function (id) {
-      bindWsel(id, function () { updateDuel(); });
-    });
-    updateDuel();
-  }
-
-  function updateDuel() {
-    var picked = [];
-    DUEL_SLOTS.forEach(function (id) {
-      var el = $('#' + id);
-      if (!el) return;
-      if (!el.dataset.value) return;
-      var w = G.weapons.filter(function (x) { return String(x.id) === String(el.dataset.value); })[0];
-      if (w) picked.push(w);
-    });
-    if (!picked.length) { $('#cdOut').innerHTML = ''; return; }
-
-    var data = picked.map(function (w) { return { w: w, d: duelData(w), c: duelCurve(w) }; });
-
-    var html = '<div class="duel-head">' + data.map(function (x, i) {
-      return '<span class="duel-lgb"><i style="background:' + DUEL_COLORS[i % 4] + '"></i>' +
-        mainWeaponIcon(x.w, 30) + esc(x.w.name) + '</span>';
-    }).join('') + '</div>' + duelChart(data.map(function (x) { return x.c; }));
-
-    var head = '<tr><th>指标</th>' + data.map(function (x) { return '<th>' + esc(x.w.name) + '</th>'; }).join('') + '</tr>';
-    function row(label, fn) {
-      return '<tr><td>' + label + '</td>' + data.map(function (x) { return '<td class="num">' + fn(x) + '</td>'; }).join('') + '</tr>';
-    }
-    var rows = '';
-    rows += row('类别', function (x) { return esc(x.w.type); });
-    rows += row('最大伤害', function (x) { return x.d.ctx.damageMax != null ? x.d.ctx.damageMax.toFixed(1) : '—'; });
-    rows += row('衰减后伤害', function (x) { return x.d.ctx.damageMin != null ? x.d.ctx.damageMin.toFixed(1) : '—'; });
-    rows += row('击杀弹数', function (x) { return x.d.hits || '—'; });
-    rows += row('射击间隔', function (x) { return x.d.interval || '—'; });
-    rows += row('理论 TTK', function (x) { return x.d.ttk != null ? x.d.ttk.toFixed(3) : '—'; });
-    rows += row('平射射程', function (x) { return x.d.range != null ? x.d.range.toFixed(1) : '—'; });
-    rows += row('耗墨/发', function (x) { return x.d.ctx.inkConsume != null ? x.d.ctx.inkConsume.toFixed(4) : '—'; });
-    rows += row('SP 需求', function (x) { return x.w.specialPoint; });
-
-    html += '<table class="calc-table">' + head + '<tbody>' + rows + '</tbody></table>';
-
-    // 每把武器自身：几发能到 100 伤害
-    html += '<div class="calc-note"><b>单武器击杀</b></div>';
-    html += '<table class="calc-table"><thead><tr><th>武器</th><th>单发伤害</th><th>击杀弹数</th><th>累计伤害</th></tr></thead><tbody>' +
-      data.map(function (x) {
-        var dmg = x.d.ctx.damageMax;
-        if (!dmg) return '<tr><td>' + esc(x.w.name) + '</td><td class="num">—</td><td class="num">—</td><td class="num">—</td></tr>';
-        var n = Math.ceil(100 / dmg);
-        return '<tr><td>' + esc(x.w.name) + '</td><td class="num">' + dmg.toFixed(1) + '</td>' +
-          '<td class="num">' + n + '</td><td class="num">' + (dmg * n).toFixed(1) + '</td></tr>';
-      }).join('') + '</tbody></table>';
-
-    // 两把武器各一发：能否凑到 100
-    var combos = [];
-    for (var i = 0; i < data.length; i++) {
-      for (var j = i + 1; j < data.length; j++) {
-        var a = data[i], b = data[j];
-        if (a.d.ctx.damageMax == null || b.d.ctx.damageMax == null) continue;
-        var sum = a.d.ctx.damageMax + b.d.ctx.damageMax;
-        if (sum >= 100) combos.push({ a: a, b: b, sum: sum });
-      }
-    }
-    html += '<div class="calc-note"><b>确杀伤害组合</b>（两名队友各打一发，合计 ≥ 100）</div>';
-    html += combos.length
-      ? '<table class="calc-table"><thead><tr><th>组合</th><th>合计</th></tr></thead><tbody>' +
-        combos.map(function (c) {
-          return '<tr><td>' + esc(c.a.w.name) + ' ' + c.a.d.ctx.damageMax.toFixed(1) + ' + ' +
-            esc(c.b.w.name) + ' ' + c.b.d.ctx.damageMax.toFixed(1) + '</td>' +
-            '<td class="num">' + c.sum.toFixed(1) + '</td></tr>';
-        }).join('') + '</tbody></table>'
-      : '<div class="hint">当前武器之间各一发凑不到 100 伤害。</div>';
-
-    html += '<div class="calc-note">射程与曲线来自逐帧简化弹道（直线段 + 抛物线），未含刹车段空气阻力，数值偏大。' +
-      'TTK 按「弹数−1」×射击间隔计算。对手 AP（防爆 / 安全鞋）对组合的影响还没接入。</div>';
-    $('#cdOut').innerHTML = html;
-  }
-
-
-
-  /* ================= 武器下拉（带图标） ================= */
   function wselHtml(id, selected, allowEmpty) {
     var cur = G.weapons.filter(function (w) { return String(w.id) === String(selected); })[0] || null;
     if (!cur && !allowEmpty) cur = G.weapons[0];
@@ -669,7 +495,7 @@
       { label: '击杀弹数（100 HP）', kind: 'wHits', fmt: 'int' }
     ] },
     { title: '次要武器', rows: [
-      { label: '副武器耗墨', kind: 'subInk', fmt: 'pct' }
+      { label: '副武器耗墨', kind: 'subInk', skill: 'SubInk_Save', fmt: 'pct' }
     ] },
     { title: '次要武器效果抗性', rows: [
       { label: '毒雾 减速', skill: 'SubEffect_Reduction', keys: ['MoveDownRt_PoisonMist'], fmt: 'pct' },
@@ -1273,10 +1099,7 @@
     if (r.steps && r.steps.length) {
       r.steps.forEach(function (st) {
         if (st.t === 'chunk' || st.t === 'chunk_replace') {
-          stepList.push({
-            t: st.t, g: st.skill, r: st.replace || '',
-            d: r.drink || ''
-          });
+          stepList.push({ t: st.t, g: st.skill, r: st.replace || '', d: r.drink || '' });
         } else {
           stepList.push({
             t: st.viaDrink || st.t === 'drink' ? 'drink' : 'no_drink',
@@ -1293,124 +1116,138 @@
       }
     }
 
-    var TYPES_ORDER = ['seed', 'level', 'drink', 'chunk', 'chunk_replace', 'no_drink', 'other'];
-    function typeName(t) {
-      if (typeof TYPES !== 'undefined' && TYPES[t]) return TYPES[t];
-      return ({ seed: '更新种子', level: '提升等级', drink: '饮料券获得技能', chunk: '碎片获得技能',
-        chunk_replace: '碎片替代技能', no_drink: '不用饮料券获得技能', other: '其他' })[t] || t;
-    }
-    function sel(cls, i, cur, pairs, extra) {
-      return '<select class="' + cls + '" data-i="' + i + '"' + (extra || '') + '>' +
-        pairs.map(function (v) {
-          return '<option value="' + v[0] + '"' + (v[0] === cur ? ' selected' : '') + '>' + esc(v[1]) + '</option>';
-        }).join('') + '</select>';
-    }
-    var typePairs = TYPES_ORDER.map(function (t) { return [t, typeName(t)]; });
-    var skillPairs = [['', '—']].concat(G.wheel.map(function (k) { return [k, skillName(k)]; }));
-    var drinkPairs = [['', '无']].concat(G.wheel.map(function (k) { return [k, skillName(k)]; }));
+    var editing = -1;
+    var DRAFT = null;
 
-    function stepRow(st, i) {
-      var t = st.t;
-      var cells = '';
-      if (t === 'seed') {
-        cells = '<td><input type="number" class="at-x" data-i="' + i + '" value="' + (st.x || 0) + '" min="0" style="width:70px"> 次</td><td></td><td></td>';
-      } else if (t === 'level') {
-        cells = '<td><input type="number" class="at-x" data-i="' + i + '" value="' + (st.x || 1) + '" min="1" max="9" style="width:70px"> 级</td><td></td><td></td>';
-      } else if (t === 'drink') {
-        cells = '<td>' + sel('at-skill', i, st.g || '', skillPairs) + '</td>' +
-          '<td>' + sel('at-drink', i, st.d || '', drinkPairs) + '</td><td></td>';
-      } else if (t === 'chunk') {
-        cells = '<td>' + sel('at-skill', i, st.g || '', skillPairs) + '</td><td></td><td></td>';
-      } else if (t === 'chunk_replace') {
-        cells = '<td>' + sel('at-skill', i, st.g || '', skillPairs) + ' 替代 ' +
-          sel('at-replace', i, st.r || '', skillPairs) + '</td><td></td><td></td>';
-      } else if (t === 'no_drink') {
-        cells = '<td>' + sel('at-skill', i, st.g || '', skillPairs) + '</td><td></td><td></td>';
-      } else {
-        cells = '<td><input type="text" class="at-text" data-i="' + i + '" value="' + esc(st.text || '') +
-          '" placeholder="描述" style="width:100%"></td><td></td><td>' +
-          sel('at-skill', i, st.g || '', skillPairs) + '</td>';
-      }
-      return '<tr>' +
-        '<td class="num">' + (i + 1) + '</td>' +
-        '<td>' + sel('at-type', i, t, typePairs) + '</td>' +
-        cells +
-        '<td><button class="ghost at-del" data-i="' + i + '" style="padding:1px 8px">删</button></td>' +
-        '</tr>';
-    }
-
-    function rowsHtml() {
-      return stepList.length ? stepList.map(stepRow).join('') : '<tr><td colspan="6" class="hint">没有步骤</td></tr>';
+    function stepRows() {
+      if (!stepList.length) return '<div class="hint">还没有步骤，用下面的加号添加</div>';
+      return stepList.map(function (s, i) {
+        if (i === editing) {
+          var cur = DRAFT || s;
+          return '<div class="edstepline editing" data-idx="' + i + '">' +
+            '<span class="n">' + (i + 1) + '</span>' +
+            '<select class="etType" data-et="' + i + '">' + typeOptions(cur.t) + '</select>' +
+            '<span class="paramwrap">' + paramsHtml(cur.t, cur, g) + '</span>' +
+            '<button class="primary etSave" data-et="' + i + '">更新</button>' +
+            '<button class="danger etCancel" data-et="' + i + '">取消</button>' +
+            '</div>';
+        }
+        return '<div class="edstepline" draggable="true" data-idx="' + i + '">' +
+          '<span class="drag" title="拖动排序">☰</span>' +
+          '<span>' + (i + 1) + '</span>' + stepBody(s) +
+          '<span class="hint">' + (typeof TYPES !== 'undefined' && TYPES[s.t] ? TYPES[s.t] : s.t) + '</span>' +
+          '<span class="pen" data-pen="' + i + '" title="编辑这条">✎</span>' +
+          '<span class="rm" data-rm="' + i + '" title="删除">✕</span>' +
+          '</div>';
+      }).join('');
     }
 
     var overlay = document.createElement('div');
     overlay.className = 'rawmodal';
     overlay.id = 'addTodoOverlay';
-    overlay.innerHTML = '<div class="rawbox" style="width:min(760px,94vw)">' +
+    overlay.innerHTML = '<div class="rawbox" style="width:min(780px,95vw)">' +
       '<div class="rawhead"><b>编辑并加入待完成</b><button class="ghost" id="atClose">关闭</button></div>' +
       '<div style="padding:14px 16px" id="atBody">' +
       '<div class="at-grid">' +
       '<label>装备</label><div><b>' + esc(g.name) + '</b> <span class="hint">' +
       esc(({ head: '头部', clothes: '身体', shoes: '鞋子' })[g.slot]) + ' · ' +
       esc((G.brands[g.brand] || {}).name || '') + '</span></div>' +
-      '<label>目标</label><input type="text" id="atTarget" value="' +
-      esc((g.main ? skillName(g.main) + ' + ' : '') + subs.map(skillName).join(' + ')) + '">' +
       '<label>备注</label><input type="text" id="atNote" placeholder="可不填">' +
       '</div>' +
-      '<div class="calc-note" style="margin-top:14px">操作步骤（类型与待完成装备一致，可改可删）</div>' +
-      '<table class="calc-table at-table"><thead><tr><th>#</th><th>类型</th><th>技能/参数</th><th>饮料券</th><th>附加</th><th></th></tr></thead>' +
-      '<tbody id="atSteps">' + rowsHtml() + '</tbody></table>' +
-      '<div style="margin-top:8px"><button class="ghost" id="atAdd">+ 添加步骤</button></div>' +
+      '<div class="calc-note" style="margin-top:14px">操作步骤</div>' +
+      '<div id="atSteps" class="steplist"></div>' +
+      '<div class="frow" style="margin-top:12px;align-items:center">' +
+      '<select id="atNewType">' + typeOptions('no_drink') + '</select>' +
+      '<span id="atNewParams" class="paramwrap"></span>' +
+      '<button class="ghost" id="atAdd">＋ 添加步骤</button>' +
+      '</div>' +
       '</div>' +
       '<div style="padding:0 16px 16px"><button class="primary" id="atGo">加入待完成</button></div></div>';
     document.body.appendChild(overlay);
 
-    function rerender() {
-      $('#atSteps').innerHTML = rowsHtml();
-      bindRows();
+    function refreshNewParams() {
+      $('#atNewParams').innerHTML = paramsHtml($('#atNewType').value, null, g);
     }
-    function bindRows() {
-      $$('.at-type').forEach(function (el) {
-        el.addEventListener('change', function () {
-          var i = +el.dataset.i;
-          var nt = el.value;
-          stepList[i] = { t: nt };
-          if (nt === 'seed') stepList[i].x = 0;
-          if (nt === 'level') stepList[i].x = 1;
-          rerender();
-        });
-      });
-      $$('.at-skill').forEach(function (el) {
-        el.addEventListener('change', function () { stepList[+el.dataset.i].g = el.value; });
-      });
-      $$('.at-x').forEach(function (el) {
-        el.addEventListener('change', function () { stepList[+el.dataset.i].x = +el.value || 0; });
-      });
-      $$('.at-drink').forEach(function (el) {
-        el.addEventListener('change', function () { stepList[+el.dataset.i].d = el.value; });
-      });
-      $$('.at-replace').forEach(function (el) {
-        el.addEventListener('change', function () { stepList[+el.dataset.i].r = el.value; });
-      });
-      $$('.at-text').forEach(function (el) {
-        el.addEventListener('input', function () { stepList[+el.dataset.i].text = el.value; });
-      });
-      $$('.at-del').forEach(function (el) {
+    function renderSteps() {
+      $('#atSteps').innerHTML = stepRows();
+      bindSteps();
+    }
+    function bindSteps() {
+      $$('#atSteps .pen').forEach(function (el) {
         el.addEventListener('click', function () {
-          stepList.splice(+el.dataset.i, 1);
-          rerender();
+          editing = +el.dataset.pen;
+          DRAFT = null;
+          renderSteps();
+        });
+      });
+      $$('#atSteps .rm').forEach(function (el) {
+        el.addEventListener('click', function () {
+          stepList.splice(+el.dataset.rm, 1);
+          editing = -1;
+          renderSteps();
+        });
+      });
+      $$('#atSteps .etType').forEach(function (el) {
+        el.addEventListener('change', function () {
+          DRAFT = { t: el.value };
+          renderSteps();
+        });
+      });
+      $$('#atSteps .etSave').forEach(function (el) {
+        el.addEventListener('click', function () {
+          var i = +el.dataset.et;
+          var row = el.closest('.edstepline');
+          var t = row.querySelector('.etType').value;
+          var data = collectParams(row.querySelector('.paramwrap'), t);
+          stepList[i] = data;
+          editing = -1;
+          DRAFT = null;
+          renderSteps();
+        });
+      });
+      $$('#atSteps .etCancel').forEach(function (el) {
+        el.addEventListener('click', function () {
+          editing = -1;
+          DRAFT = null;
+          renderSteps();
+        });
+      });
+      var dragFrom = null;
+      $$('#atSteps .edstepline[draggable]').forEach(function (row) {
+        row.addEventListener('dragstart', function (e) {
+          dragFrom = +row.dataset.idx;
+          e.dataTransfer.effectAllowed = 'move';
+          try { e.dataTransfer.setData('text/plain', String(dragFrom)); } catch (_) {}
+        });
+        row.addEventListener('dragover', function (e) { e.preventDefault(); row.classList.add('dragover'); });
+        row.addEventListener('dragleave', function () { row.classList.remove('dragover'); });
+        row.addEventListener('drop', function (e) {
+          e.preventDefault();
+          row.classList.remove('dragover');
+          if (dragFrom == null) return;
+          var moved = stepList.splice(dragFrom, 1)[0];
+          stepList.splice(+row.dataset.idx, 0, moved);
+          dragFrom = null;
+          renderSteps();
+        });
+        row.addEventListener('dragend', function () {
+          dragFrom = null;
+          $$('#atSteps .dragover').forEach(function (x) { x.classList.remove('dragover'); });
         });
       });
     }
-    bindRows();
+
+    renderSteps();
+    refreshNewParams();
+    $('#atNewType').addEventListener('change', refreshNewParams);
     $('#atAdd').addEventListener('click', function () {
-      stepList.push({ t: 'no_drink', g: '' });
-      rerender();
+      var data = collectParams($('#atNewParams'), $('#atNewType').value);
+      stepList.push(data);
+      renderSteps();
     });
     $('#atClose').addEventListener('click', function () { overlay.remove(); });
     overlay.addEventListener('click', function (e) { if (e.target === overlay) overlay.remove(); });
     $('#atGo').addEventListener('click', function () {
-      r._target = $('#atTarget').value;
       r._note = $('#atNote').value;
       r._steps = stepList.slice();
       overlay.remove();
@@ -2137,8 +1974,7 @@
   var RENDERERS = {
     'calc-seed': renderSeed,
     'calc-build': renderBuild,
-    'calc-object': renderObject,
-    'calc-duel': renderDuel
+    'calc-object': renderObject
   };
   function renderView(view) {
     var fn = RENDERERS[view];
