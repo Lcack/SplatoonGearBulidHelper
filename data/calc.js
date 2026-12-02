@@ -674,16 +674,27 @@
   function showCurve(gi, ri, ctx, aps, w) {
     var row = BUILD_GROUPS[gi] && BUILD_GROUPS[gi].rows[ri];
     if (!row || !row.skill) return;
-    var key = row.keys[0];
-    if (row.keys.length > 1) {
-      if (ctx.speedType === 'Fast') key = row.keys[1];
-      if (ctx.speedType === 'Slow') key = row.keys[2];
+    var key;
+    var scale = 1;
+    if (row.kind === 'subInk') {
+      var sp2 = (G.subParams && G.subParams[(ctx.w && ctx.w.sub && ctx.w.sub.key) || '']) || {};
+      var lv = (sp2.SubWeaponSetting && sp2.SubWeaponSetting.SubInkSaveLv) || 0;
+      key = 'ConsumeRt_Sub_Lv' + Math.min(4, lv);
+      var rawInk = sp2.WeaponParam && sp2.WeaponParam.InkConsume;
+      if (rawInk != null) scale = rawInk;
+    } else {
+      key = row.keys[0];
+      if (row.keys.length > 1) {
+        if (ctx.speedType === 'Fast') key = row.keys[1];
+        if (ctx.speedType === 'Slow') key = row.keys[2];
+      }
     }
     var pts = [];
     for (var ap = 0; ap <= 57; ap++) {
       var v = effectValue(key, ap);
       if (v == null) continue;
       if (row.mul) v = v * row.mul;
+      if (scale !== 1) v = v * scale;
       pts.push({ ap: ap, v: v });
     }
     if (!pts.length) return;
@@ -1045,7 +1056,7 @@
             html += '<div class="ba-card"><div class="l">' + esc(row.label) + '</div>' +
               '<div class="v" style="font-size:14px">' + esc(r.text) + '</div></div>';
           } else {
-            var hasCurve = row.skill && row.keys && row.keys[0];
+            var hasCurve = row.skill && ((row.keys && row.keys[0]) || row.kind === 'subInk');
             html += '<div class="ba-card">' +
               (row.skill ? '<img class="card-skill" src="assets/skill-icons/' + encodeURIComponent(row.skill) +
                 '.png" title="' + esc(skillName(row.skill)) + '">' : '') +

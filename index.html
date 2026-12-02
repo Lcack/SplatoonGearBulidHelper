@@ -127,6 +127,10 @@ button.ghost{background:transparent}
 #atSteps .steplist,.steplist{display:block}
 #atSteps{margin-top:6px}
 .tabsep{width:1px;background:var(--border);margin:4px 6px}
+.step .drag{cursor:grab;user-select:none}
+.step .drag:active{cursor:grabbing}
+.step .sk{width:22px;height:22px;object-fit:contain;vertical-align:middle;margin:0 1px}
+.step span{font-size:12.5px}
 .step[draggable]{cursor:grab}
 .step.dragging{opacity:.4}
 .step.dragover{outline:1px dashed var(--accent)}
@@ -680,9 +684,10 @@ const allDone = g => g.steps.length > 0 && g.steps.every(stepDone);
 const skillTitle = id => id && SK[id] ? SK[id].cn : '未规划';
 
 function skillImg(id, cls, size){
-  if(!id || !SK[id]) return '';
+  if(!id) return '';
   const st = size ? ` style="width:${size}px;height:${size}px"` : '';
-  return `<img class="${cls||'sk'}" src="${SK[id].src}" title="${esc(SK[id].cn)}"${st}>`;
+  const cn = (SK[id] && SK[id].cn) || id;
+  return `<img class="${cls||'sk'}" src="${BASE}skill-icons/${encodeURIComponent(id)}.png" title="${esc(cn)}"${st}>`;
 }
 
 /* 计划组合：大圆(主) + 3 小圆 */
@@ -716,11 +721,11 @@ function renderRichText(text){
 function stepBody(s){
   switch(s.t){
     case 'seed': return `更新 <b>${s.x||0}</b> 次种子`;
-    case 'level': return `${s.d ? skillImg(s.d) + ' 喝饮料 ' : ''}提升等级到即将升级到 <b>${s.x||1}</b> 级`;
-    case 'drink': return `${skillImg(s.d)} <span>饮料券 →</span> ${skillImg(s.g)}`;
-    case 'chunk': return `${skillImg(s.g)} <span>碎片 → 获得</span>`;
-    case 'chunk_replace': return `${skillImg(s.g)} <span>替代</span> ${skillImg(s.r)}`;
-    case 'no_drink': return `<span>不用饮料券 →</span> ${skillImg(s.g)}`;
+    case 'level': return `${s.d ? '<span>喝</span>' + skillImg(s.d) + '<span>饮料 </span>' : ''}<span>提升等级 到即将升级到</span> <b>${s.x||1}</b> <span>级</span>`;
+    case 'drink': return `<span>使用</span>${skillImg(s.d)}<span>饮料券 获得</span>${skillImg(s.g)}<span>技能</span>`;
+    case 'chunk': return `<span>使用</span>${skillImg(s.g)}<span>碎片 获得</span>${skillImg(s.g)}<span>技能</span>`;
+    case 'chunk_replace': return `<span>使用</span>${skillImg(s.g)}<span>碎片 替代</span>${skillImg(s.r)}<span>技能</span>`;
+    case 'no_drink': return `<span>不使用饮料券 获得</span>${skillImg(s.g)}<span>技能</span>`;
     default: return `<span>${renderRichText(s.text || '')}</span>`;
   }
 }
@@ -841,12 +846,12 @@ function renderTodoStats(){
   });
   var grand = 0;
   ['头','身','脚'].forEach(function(k){ grand += bySlot[k].total; });
-  var html = '<div class="block"><h3>所需把数估算 <span class="cnt">合计 ' + grand + ' 把</span></h3>' +
-    '<div class="hint" style="margin-bottom:8px">按每把约 1000 经验估算：喝饮料获得技能算 1 把；喝饮料提升等级按 1 级 2 把、2 级 8 把、3 级 14 把；不喝饮料提升等级不计入。点部位展开明细。</div>' +
+  var html = '<div class="block"><h3>所需对局估算</h3>' +
+    '<div class="hint" style="margin-bottom:8px">按每局约 1000 经验估算：喝饮料获得技能算 1 局；喝饮料提升等级按 1 级 2 局、2 级 8 局、3 级 14 局；不喝饮料提升等级不计入。点部位展开明细。</div>' +
     '<div class="todocols">';
   ['头','身','脚'].forEach(function(k){
     html += '<details class="todocol"><summary class="todocolhead">' + k +
-      '<span class="cnt">' + bySlot[k].total + ' 把</span></summary>';
+      '<span class="cnt">' + bySlot[k].total + ' 局</span></summary>';
     if(!bySlot[k].items.length){
       html += '<div class="emptyhint">没有需要计数的操作</div>';
     } else {
@@ -854,7 +859,7 @@ function renderTodoStats(){
         html += '<div class="row" style="font-size:12px;padding:4px 0">' +
           (it.g.file ? '<img class="face" src="' + img(it.g.file) + '" style="width:26px">' : '') +
           '<div class="who">' + esc(it.g.name) + '<div class="hint">' + stepBody(it.s) + '</div></div>' +
-          '<b style="margin-left:auto">' + it.n + ' 把</b></div>';
+          '<b style="margin-left:auto">' + it.n + ' 局</b></div>';
       });
     }
     html += '</details>';
@@ -888,8 +893,8 @@ function renderTodo(){
             ${g.file ? `<img class="face" src="${img(g.file)}" title="${esc(g.name)}">` : ''}
             <div class="who">${esc(g.name)}<div class="hint">${g.slot||'—'}</div></div>
             <div class="what">${open.map(o=>`
-              <label class="step" draggable="true" data-k="${g._k}" data-si="${o.i}">
-                <span class="drag">☰</span>
+              <label class="step" data-k="${g._k}" data-si="${o.i}">
+                <span class="drag" draggable="true">☰</span>
                 <input type="checkbox" data-k="${g._k}" data-si="${o.i}">
                 <span>${stepBody(o.s)}</span>
               </label>`).join('')}</div>
@@ -914,8 +919,8 @@ function renderTodo(){
             ${r.g.file ? `<img class="face" src="${img(r.g.file)}" title="${esc(r.g.name)}">` : ''}
             <div class="who">${esc(r.g.name)}<div class="hint">${r.g.slot||'—'} · ${TYPES[r.s.t]||''}</div></div>
             <div class="what">
-              <label class="step" draggable="true" data-k="${r.g._k}" data-si="${r.i}">
-                <span class="drag">☰</span>
+              <label class="step" data-k="${r.g._k}" data-si="${r.i}">
+                <span class="drag" draggable="true">☰</span>
                 <input type="checkbox" data-k="${r.g._k}" data-si="${r.i}">
                 <span>${stepBody(r.s)}</span>
               </label>
@@ -928,8 +933,10 @@ function renderTodo(){
 }
 function bindTodoStepDrag(){
   var from = null;
-  document.querySelectorAll('#todoBody .step[draggable]').forEach(function(el){
-    el.addEventListener('dragstart', function(e){
+  document.querySelectorAll('#todoBody .step').forEach(function(el){
+    var handle = el.querySelector('.drag');
+    if(!handle) return;
+    handle.addEventListener('dragstart', function(e){
       from = { k: el.dataset.k, i: +el.dataset.si };
       e.dataTransfer.effectAllowed = 'move';
       try { e.dataTransfer.setData('text/plain', String(from.i)); } catch(_) {}
@@ -942,7 +949,7 @@ function bindTodoStepDrag(){
       el.classList.remove('dragover');
       if(!from) return;
       var toK = el.dataset.k, toI = +el.dataset.si;
-      if(from.k !== toK) return;
+      if(from.k !== toK){ from = null; return; }
       var g = GEARS.filter(function(x){ return x._k === toK; })[0];
       if(!g || !Array.isArray(g.steps)) return;
       var moved = g.steps.splice(from.i, 1)[0];
@@ -951,7 +958,7 @@ function bindTodoStepDrag(){
       saveStore();
       renderTodo();
     });
-    el.addEventListener('dragend', function(){
+    handle.addEventListener('dragend', function(){
       from = null;
       document.querySelectorAll('#todoBody .step.dragover,.step.dragging').forEach(function(x){
         x.classList.remove('dragover'); x.classList.remove('dragging');
@@ -1315,7 +1322,7 @@ function paramsHtml(t, edit, g){
   if(t === 'level'){
     const got = (g.steps || []).filter(s => ['drink','chunk','no_drink'].includes(s.t)).length;
     const hasD = edit && edit.d ? edit.d : '';
-    const ico = hasD ? skimg(hasD, (SKILLS[hasD]||{}).name || '') : (BASE + 'skill-icons/Unknown.png');
+    const ico = hasD ? (BASE + 'skill-icons/' + encodeURIComponent(hasD) + '.png') : (BASE + 'skill-icons/Unknown.png');
     return `<button type="button" class="lvlcircle" data-d="${hasD}" onclick="pickLevelDrink(this)" title="${hasD ? '喝饮料' : '不喝饮料'}">
         <img src="${ico}" alt=""></button>
       <input type="hidden" class="pD" value="${hasD}">
@@ -1392,7 +1399,7 @@ function pickLevelDrink(btn){
   pop.className = 'lvlpop';
   var pool = [''].concat(SUB_POOL);
   pop.innerHTML = pool.map(function(id){
-    var ico = id ? skimg(id, (SKILLS[id]||{}).name || '') : (BASE + 'skill-icons/Unknown.png');
+    var ico = id ? (BASE + 'skill-icons/' + encodeURIComponent(id) + '.png') : (BASE + 'skill-icons/Unknown.png');
     var on = (btn.dataset.d || '') === id ? ' on' : '';
     return '<button type="button" class="lvlopt' + on + '" data-id="' + id + '"><img src="' + ico + '"></button>';
   }).join('');
@@ -1406,7 +1413,7 @@ function pickLevelDrink(btn){
     btn.dataset.d = b.dataset.id;
     var hid = btn.parentNode.querySelector('.pD');
     if(hid) hid.value = b.dataset.id;
-    var ico2 = b.dataset.id ? skimg(b.dataset.id, (SKILLS[b.dataset.id]||{}).name || '') : (BASE + 'skill-icons/Unknown.png');
+    var ico2 = b.dataset.id ? (BASE + 'skill-icons/' + encodeURIComponent(b.dataset.id) + '.png') : (BASE + 'skill-icons/Unknown.png');
     btn.querySelector('img').src = ico2;
     syncLvlText(btn.parentNode);
     pop.remove();
