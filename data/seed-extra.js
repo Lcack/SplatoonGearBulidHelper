@@ -15,7 +15,7 @@
   function skillIcon(id, size) {
     var s = G.skills && G.skills[id];
     if (!s || !s.file) return '?';
-    return '<img class="skico" src="assets/skills/' + encodeURIComponent(s.file) + '" title="' + esc(s.name) + '" style="width:' + (size || 20) + 'px;height:' + (size || 20) + 'px">';
+    return '<img class="skico" src="' + assetUrl('skill', id + '.png') + '" title="' + esc(s.name) + '" style="width:' + (size || 20) + 'px;height:' + (size || 20) + 'px">';
   }
   function hex(n) { return '0x' + (n >>> 0).toString(16); }
 
@@ -126,8 +126,7 @@
       boxes += '<rect x="' + (x + 8) + '" y="' + (y0 + 1) + '" width="' + (nodeW - 16) + '" height="' + (rowH - 3) +
         '" rx="5" fill="rgba(111,155,255,.12)"/>';
       boxes += '<text x="' + (x + 14) + '" y="' + (y0 + 15) + '" fill="var(--muted)" font-size="10">不喝</text>';
-      boxes += '<image x="' + (x + 50) + '" y="' + (y0 + 3) + '" width="13" height="13" href="./assets/skill-icons/' +
-        encodeURIComponent(noD.skill || 'Unknown') + '.png"/>';
+      boxes += '<image x="' + (x + 50) + '" y="' + (y0 + 3) + '" width="13" height="13" href="' + assetUrl('skill', (noD.skill || 'Unknown') + '.png') + '"/>';
       boxes += '<text x="' + (x + 67) + '" y="' + (y0 + 15) + '" fill="var(--text)" font-size="10.5">' +
         esc(skillShort(noD.skill)) + '</text>';
 
@@ -141,8 +140,7 @@
           BASE_SHIM() + 'skill-icons/' + encodeURIComponent(dr) + '.png"/>';
         boxes += '<text x="' + (x + 32) + '" y="' + (y + 15) + '" fill="var(--muted)" font-size="10">' +
           esc(skillShort(dr)) + '券</text>';
-        boxes += '<image x="' + (x + 96) + '" y="' + (y + 3) + '" width="13" height="13" href="./assets/skill-icons/' +
-          encodeURIComponent(g.skill || 'Unknown') + '.png"/>';
+        boxes += '<image x="' + (x + 96) + '" y="' + (y + 3) + '" width="13" height="13" href="' + assetUrl('skill', (g.skill || 'Unknown') + '.png') + '"/>';
         boxes += '<text x="' + (x + 113) + '" y="' + (y + 15) + '" fill="' + (g.viaDrink ? '#e06767' : 'var(--text)') +
           '" font-size="10.5">' + esc(skillShort(g.skill)) + '</text>';
       });
@@ -214,7 +212,7 @@
       var v = plannerState.subs[i];
       var key = (v && G.skills[v]) ? v : 'Unknown';
       return '<button class="ba-cell" data-plc="' + i + '" title="' + esc(v ? skillName(v) : '不限') + '">' +
-        '<img src="assets/skill-icons/' + encodeURIComponent(key) + '.png"></button>';
+        '<img src="' + assetUrl('skill', key + '.png') + '"></button>';
     }
     container.innerHTML =
       '<div class="frow" style="margin-bottom:10px">' +

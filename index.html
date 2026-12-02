@@ -272,6 +272,7 @@ img[src=""],img[src$="/"]{display:none}
 .ba-left,.ba-right{min-width:0}
 .ba-slots{display:flex;flex-direction:column;gap:8px;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px}
 .ba-row{display:flex;align-items:center;gap:8px}
+html[lang="en"] .ba-rowlabel{min-width:46px;width:auto}
 .ba-rowlabel{width:18px;color:var(--muted);font-size:12px;flex:0 0 auto}
 .ba-cell{width:34px;height:34px;border-radius:50%;background:var(--panel2);border:2px solid var(--border);
   display:flex;align-items:center;justify-content:center;padding:2px;flex:0 0 auto;overflow:hidden}
@@ -679,8 +680,28 @@ let DONE = window.__DONE_SEED || [];
 </script>
 <script>
 /* ---------------- 基础数据 ---------------- */
+/* 资源来源：默认走 splat3 仓库的 jsDelivr CDN，可在设置里切回本地 */
+const ASSET_CDN = 'https://cdn.jsdelivr.net/gh/Lcack/splat3@main/images/';
 const BASE = './assets/';
-const img = n => BASE + 'gear/' + encodeURIComponent(n || '');
+/* 默认用本地 assets；以后要切 CDN 把下面的默认值改成 'cdn' 即可 */
+let ASSET_MODE = 'local';
+try { ASSET_MODE = localStorage.getItem('splat3_asset_mode') || 'local'; } catch (e) {}
+const ASSET_DIRS = {
+  skill: 'skill-icons', gear: 'gear', brand: 'brand',
+  weapon_flat: 'weapon-flat', weapon_type: 'weapon-type',
+  subspe: 'weapon-icons', weapon: 'weapon-icons'
+};
+function assetUrl(dir, name) {
+  if (ASSET_MODE === 'local') return BASE + (ASSET_DIRS[dir] || dir) + '/' + encodeURIComponent(name);
+  return ASSET_CDN + dir + '/' + encodeURIComponent(name);
+}
+/* 装备图：CDN 上是「RowId.png」，本地是「RowId 名称.png」 */
+const img = n => {
+  if (!n) return '';
+  if (ASSET_MODE === 'local') return BASE + 'gear/' + encodeURIComponent(n);
+  const rowId = String(n).split(' ')[0];
+  return ASSET_CDN + 'gear/' + encodeURIComponent(rowId) + '.png';
+};
 const skimg = (id, cn) => BASE + 'skills/' + encodeURIComponent(id + ' ' + cn + '.png');
 
 const SKILLS = [
@@ -714,7 +735,7 @@ const SKILLS = [
 ];
 const SK = {};
 SKILLS.forEach(([id,cn,short]) => SK[id] = {id,cn,short,src:skimg(id,cn)});
-SK.Unknown.src = 'assets/skill-icons/Unknown.png';
+SK.Unknown.src = assetUrl('skill', 'Unknown.png');
 const DRINK_NAME = {none:'无饮料', multi:'多饮料', other:'其它饮料'};
 const drinkLabel = d => SK[d] ? SK[d].short : (DRINK_NAME[d] || d);
 /* 只在对应部位作为大技能出现的技能 */
@@ -782,14 +803,14 @@ function comboHtml(main, subs, opts){
   if(main){
     h += `<span class="sc big" title="${esc(p)}主技能：${esc(skillTitle(main))}">${skillImg(main)}</span>`;
   } else {
-    h += `<span class="sc big empty" title="${esc(p)}主技能未规划"><img src="assets/skill-icons/Unknown.png"></span>`;
+    h += `<span class="sc big empty" title="${esc(p)}主技能未规划"><img src="${assetUrl('skill', 'Unknown.png')}"></span>`;
   }
   for(let i=0;i<3;i++){
     const id = subList[i];
     if(id){
       h += `<span class="sc small" title="${esc(p)}副技能 ${i+1}：${esc(skillTitle(id))}">${skillImg(id)}</span>`;
     } else {
-      h += `<span class="sc small empty" title="${esc(p)}副技能 ${i+1} 未规划"><img src="assets/skill-icons/Unknown.png"></span>`;
+      h += `<span class="sc small empty" title="${esc(p)}副技能 ${i+1} 未规划"><img src="${assetUrl('skill', 'Unknown.png')}"></span>`;
     }
   }
   return h + `</div>`;
@@ -801,14 +822,15 @@ function renderRichText(text){
     SK[id] ? skillImg(id) : m);
 }
 
+function T(zh) { return (window.I18N && I18N.lang !== 'zh') ? I18N.t(zh) : zh; }
 function stepBody(s){
   switch(s.t){
-    case 'seed': return `更新 <b>${s.x||0}</b> 次种子`;
-    case 'level': return `${s.d ? '<span>喝</span>' + skillImg(s.d) + '<span>饮料 </span>' : ''}<span>提升等级 到即将升级到</span> <b>${s.x||1}</b> <span>级</span>`;
-    case 'drink': return `<span>使用</span>${skillImg(s.d)}<span>饮料券 获得</span>${skillImg(s.g)}<span>技能</span>`;
-    case 'chunk': return `<span>使用</span>${skillImg(s.g)}<span>碎片 获得</span>${skillImg(s.g)}<span>技能</span>`;
-    case 'chunk_replace': return `<span>使用</span>${skillImg(s.g)}<span>碎片 替代</span>${skillImg(s.r)}<span>技能</span>`;
-    case 'no_drink': return `<span>不使用饮料券 获得</span>${skillImg(s.g)}<span>技能</span>`;
+    case 'seed': return `${T('更新')} <b>${s.x||0}</b> ${T('次种子')}`;
+    case 'level': return `${s.d ? '<span>' + T('喝') + '</span>' + skillImg(s.d) + '<span> ' + T('饮料') + ' </span>' : ''}<span>${T('提升等级 到即将升级到')}</span> <b>${s.x||1}</b> <span>${T('级')}</span>`;
+    case 'drink': return `<span>${T('使用')}</span>${skillImg(s.d)}<span> ${T('饮料券 获得')}</span>${skillImg(s.g)}<span>${T('技能')}</span>`;
+    case 'chunk': return `<span>${T('使用')}</span>${skillImg(s.g)}<span> ${T('碎片 获得')}</span>${skillImg(s.g)}<span>${T('技能')}</span>`;
+    case 'chunk_replace': return `<span>${T('使用')}</span>${skillImg(s.g)}<span> ${T('碎片 替代')}</span>${skillImg(s.r)}<span>${T('技能')}</span>`;
+    case 'no_drink': return `<span>${T('不使用饮料券 获得')}</span>${skillImg(s.g)}<span>${T('技能')}</span>`;
     default: return `<span>${renderRichText(s.text || '')}</span>`;
   }
 }
@@ -869,7 +891,7 @@ function renderLib(){
       <div class="top">
         ${g.file ? `<img class="face" src="${img(g.file)}" title="${esc(g.name)}">` : ''}
         <div>
-          <div class="name">${esc(g.name)}</div>
+          <div class="name">${esc(window.I18N && I18N.lang !== 'zh' ? I18N.nGear(g.name) : g.name)}</div>
           <div class="sub"><span class="slot">${g.slot||'—'}</span> ${drinkLabel(g.drink)}${g.target?' · '+esc(g.target):''}</div>
         </div>
       </div>
@@ -966,7 +988,7 @@ function showStatsDetail(slot, data){
   var rows = (data.items || []).map(function(it){
     return '<div class="row" style="font-size:12.5px;padding:6px 0;border-bottom:1px solid var(--border)">' +
       (it.g.file ? '<img class="face" src="' + img(it.g.file) + '" style="width:30px">' : '') +
-      '<div class="who">' + esc(it.g.name) +
+      '<div class="who">' + esc(window.I18N && I18N.lang !== 'zh' ? I18N.nGear(it.g.name) : it.g.name) +
       '<div class="hint" style="display:flex;align-items:center;gap:4px">' + stepBody(it.s) + '</div></div>' +
       '<b style="margin-left:auto">' + it.n + ' 局</b></div>';
   }).join('') || '<div class="emptyhint">没有需要计数的操作</div>';
@@ -996,13 +1018,14 @@ function renderTodo(){
     const keys = Object.keys(groups);
     if(!keys.length){ body.innerHTML = '<div class="emptyhint">这瓶饮料下没有待办</div>'; return; }
     html = keys.map(k => todoLayoutBlock(
-      drinkLabel(k) + ' <span class="cnt">' + groups[k].length + ' 件装备</span>',
+      (window.I18N && I18N.lang !== 'zh' ? drinkLabel(k) : drinkLabel(k)) + ' <span class="cnt">' + groups[k].length +
+        (window.I18N && I18N.lang !== 'zh' ? ' items' : ' 件装备') + '</span>',
       groups[k],
       function(it){
         const g = it.g, open = it.open;
         return `<div class="row" data-gear="${g._k}">
             ${g.file ? `<img class="face" src="${img(g.file)}">` : ''}
-            <div class="who">${esc(g.name)}<div class="hint">${g.slot||'—'}</div></div>
+            <div class="who">${esc(window.I18N && I18N.lang !== 'zh' ? I18N.nGear(g.name) : g.name)}<div class="hint">${g.slot||'—'}</div></div>
             <div class="what">${open.map(o=>`
               <label class="step" data-k="${g._k}" data-si="${o.i}">
                 <input type="checkbox" data-k="${g._k}" data-si="${o.i}">
@@ -1027,7 +1050,7 @@ function renderTodo(){
       function(r){
         return `<div class="row" data-gear="${r.g._k}">
             ${r.g.file ? `<img class="face" src="${img(r.g.file)}">` : ''}
-            <div class="who">${esc(r.g.name)}<div class="hint">${r.g.slot||'—'} · ${TYPES[r.s.t]||''}</div></div>
+            <div class="who">${esc(window.I18N && I18N.lang !== 'zh' ? I18N.nGear(r.g.name) : r.g.name)}<div class="hint">${r.g.slot||'—'} · ${TYPES[r.s.t]||''}</div></div>
             <div class="what">
               <label class="step" data-k="${r.g._k}" data-si="${r.i}">
                 <input type="checkbox" data-k="${r.g._k}" data-si="${r.i}">
@@ -1202,7 +1225,7 @@ function renderDone(){
       <div class="top">
         ${g.file ? `<img class="face" src="${img(g.file)}" title="${esc(g.name)}">` : ''}
         <div>
-          <div class="name">${esc(g.name)}</div>
+          <div class="name">${esc(window.I18N && I18N.lang !== 'zh' ? I18N.nGear(g.name) : g.name)}</div>
           <div class="sub"><span class="slot">${g.slot||'—'}</span> ${esc(g.target||'')}</div>
         </div>
       </div>
@@ -1831,6 +1854,7 @@ loadMemo();
 render();
 if(location.hash === '#add') setTimeout(openPicker, 150);
 </script>
+<script src="data/lang_names.js"></script>
 <script src="data/game_data.js?v=4"></script>
 <script src="data/sendou-objdmg.js?v=4"></script>
 <script src="personal/baked-gear.js" onerror="window.__noBakedGear=1"></script>

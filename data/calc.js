@@ -19,7 +19,7 @@
     var key = (id && id !== 'Unknown' && G.skills[id]) ? id : 'Unknown';
     var s = G.skills[key];
     var title = key === 'Unknown' ? '未选择' : (s ? s.name : key);
-    return '<img class="skico" src="assets/skill-icons/' + encodeURIComponent(key) + '.png" title="' + esc(title) + '" style="width:' + (size || 22) + 'px;height:' + (size || 22) + 'px">';
+    return '<img class="skico" src="' + assetUrl('skill', key + '.png') + '" title="' + esc(title) + '" style="width:' + (size || 22) + 'px;height:' + (size || 22) + 'px">';
   }
   var TYPE_ICON = {
     Shooter: 0, Blaster: 1, Roller: 2, Brush: 3, Charger: 4,
@@ -27,12 +27,12 @@
   };
   function wicon(file, size, title) {
     if (!file) return '';
-    return '<img class="wico" src="assets/weapon-icons/' + encodeURIComponent(file) + '" title="' + esc(title || '') +
+    return '<img class="wico" src="' + (file.indexOf('Wsp_') === 0 ? assetUrl('weapon', file) : assetUrl('subspe', file)) + '" title="' + esc(title || '') +
       '" onerror="this.style.visibility=\'hidden\'" style="width:' + (size || 34) + 'px;height:' + (size || 34) + 'px">';
   }
   function mainWeaponIcon(w, size) {
     if (!w) return '';
-    return '<img class="wico" src="assets/weapon-flat/' + encodeURIComponent('Path_Wst_' + w.row + '.png') +
+    return '<img class="wico" src="' + assetUrl('weapon_flat', 'Path_Wst_' + w.row + '.png') +
       '" title="' + esc(w.name) + '" onerror="this.style.visibility=\'hidden\'" style="width:' + (size || 34) + 'px;height:' + (size || 34) + 'px">';
   }
   function subWeaponIcon(w, size) { return w && w.sub && w.sub.key ? wicon('Wsb_' + w.sub.key + '00.png', size, w.sub.name) : ''; }
@@ -41,7 +41,7 @@
     var idx = TYPE_ICON[cat];
     if (idx == null) return '';
     var n = idx < 10 ? '0' + idx : String(idx);
-    return '<img class="wico" src="assets/weapon-type/IconTypeWpn_' + n + '.png" title="' + esc(cat) + '" style="width:' + (size || 26) + 'px;height:' + (size || 26) + 'px">';
+    return '<img class="wico" src="' + assetUrl('weapon_type', 'IconTypeWpn_' + n + '.png') + '" title="' + esc(cat) + '" style="width:' + (size || 26) + 'px;height:' + (size || 26) + 'px">';
   }
 
   function skillFullName(id) {
@@ -51,6 +51,39 @@
     }
     var sk = G.skills[id];
     return sk ? (sk.name || sk.short || id) : id;
+  }
+
+  function weaponDisplayName(w) {
+    if (window.I18N && I18N.lang !== 'zh' && w) {
+      var en = I18N.weapon(w.row);
+      if (en) return en;
+    }
+    return w ? w.name : '';
+  }
+
+  function subDisplayName(w) {
+    if (window.I18N && I18N.lang !== 'zh' && w && w.sub) {
+      var en = I18N.subWeapon(w.sub.key);
+      if (en) return en;
+    }
+    return (w && w.sub) ? w.sub.name : '';
+  }
+
+  function specialDisplayName(w) {
+    if (window.I18N && I18N.lang !== 'zh' && w && w.special) {
+      var en = I18N.specialWeapon(w.special.key);
+      if (en) return en;
+    }
+    return (w && w.special) ? w.special.name : '';
+  }
+
+  function gearDisplayName(name) {
+    return (window.I18N && I18N.lang !== 'zh') ? I18N.nGear(name) : name;
+  }
+
+  function brandDisplayName(id, fallback) {
+    if (window.I18N && I18N.lang !== 'zh') return I18N.nBrand(id, fallback);
+    return fallback;
   }
 
   function skillName(id) {
@@ -311,7 +344,7 @@
       '<div class="grp"><label>伤害类型</label>' +
       '<div class="seg" id="coMode"><button class="on" data-mode="max">最大值</button><button data-mode="min">最小值</button></div></div>' +
       '<div class="grp"><label class="switchline"><input type="checkbox" id="coObjectUp"> 装备</label>' +
-      '<img class="objico" src="assets/skill-icons/ObjectEffect_Up.png" style="width:24px;height:24px" title="提升对物体攻击力"></div>' +
+      '<img class="objico" src="' + assetUrl('skill', 'ObjectEffect_Up.png') + '" style="width:24px;height:24px" title="提升对物体攻击力"></div>' +
       '<div class="grp"><label>敌方强化 AP</label><input type="number" id="coEnemyAp" value="0" min="0" max="57" style="width:70px"></div>' +
       '</div></div>' +
       '<div id="coOut" class="calc-out"></div>';
@@ -419,12 +452,12 @@
     var items = (allowEmpty ? '<div class="wsel-item' + (!cur ? ' on' : '') + '" data-id="">' +
       '<span style="padding-left:34px">未选择</span></div>' : '') +
       G.weapons.map(function (w) {
-        var file = 'assets/weapon-flat/' + encodeURIComponent('Path_Wst_' + w.row + '.png');
+        var file = assetUrl('weapon_flat', 'Path_Wst_' + w.row + '.png');
         return '<div class="wsel-item' + (cur && String(w.id) === String(cur.id) ? ' on' : '') + '" data-id="' + w.id + '">' +
-          '<img src="' + file + '" onerror="this.style.visibility=\'hidden\'"><span>' + esc(w.name) + '</span></div>';
+          '<img src="' + file + '" onerror="this.style.visibility=\'hidden\'"><span>' + esc(weaponDisplayName(w)) + '</span></div>';
       }).join('');
     var btn = cur
-      ? '<img src="assets/weapon-flat/' + encodeURIComponent('Path_Wst_' + cur.row + '.png') + '"><span>' + esc(cur.name) + '</span><b>▾</b>'
+      ? '<img src="' + assetUrl('weapon_flat', 'Path_Wst_' + cur.row + '.png') + '"><span>' + esc(weaponDisplayName(cur)) + '</span><b>▾</b>'
       : '<span style="padding-left:6px">未选择</span><b>▾</b>';
     return '<div class="wsel" id="' + id + '" data-value="' + (cur ? cur.id : '') + '">' +
       '<button type="button" class="wsel-btn">' + btn + '</button>' +
@@ -573,6 +606,9 @@
 
   var TREND = { open: {} };
 
+  function secUnit() { return (window.I18N && I18N.lang !== 'zh') ? ' s' : ' 秒'; }
+  function frameUnit() { return (window.I18N && I18N.lang !== 'zh') ? ' frames' : ' 帧'; }
+
   function fmtVal(v, fmt) {
     if (v == null) return '—';
     switch (fmt) {
@@ -581,8 +617,8 @@
       case 'num4': return v.toFixed(4);
       case 'speed': return (v * 10).toFixed(2);
       case 'pct': return (v * 100).toFixed(1) + '%';
-      case 'sec': return (v / 60).toFixed(2) + ' 秒';
-      case 'frame': return v.toFixed(0) + ' 帧';
+      case 'sec': return (v / 60).toFixed(2) + secUnit();
+      case 'frame': return v.toFixed(0) + frameUnit();
       case 'int': return String(Math.round(v));
       default: return String(v);
     }
@@ -785,10 +821,10 @@
 
     var rows = '';
     rows += '<tr class="rp-kit"><td>副武器</td>' + kits.map(function (k) {
-      return '<td>' + (k.sub.key ? '<img class="objico" src="assets/weapon-icons/' + encodeURIComponent('Wsb_' + k.sub.key + '00.png') + '" style="width:22px;height:22px"> ' : '') + esc(k.sub.name) + '</td>';
+      return '<td>' + (k.sub.key ? '<img class="objico" src="' + assetUrl('subspe', 'Wsb_' + k.sub.key + '00.png') + '" style="width:22px;height:22px"> ' : '') + esc(k.sub.name) + '</td>';
     }).join('') + '</tr>';
     rows += '<tr class="rp-kit"><td>大招</td>' + kits.map(function (k) {
-      return '<td>' + (k.special.key ? '<img class="objico" src="assets/weapon-icons/' + encodeURIComponent('Wsp_' + k.special.key + '00.png') + '" style="width:22px;height:22px"> ' : '') + esc(k.special.name) + '</td>';
+      return '<td>' + (k.special.key ? '<img class="objico" src="' + assetUrl('weapon', 'Wsp_' + k.special.key + '00.png') + '" style="width:22px;height:22px"> ' : '') + esc(k.special.name) + '</td>';
     }).join('') + '</tr>';
     rows += '<tr class="rp-kit"><td>SP 需求</td>' + kits.map(function (k) {
       return '<td class="num">' + (k.specialPoint != null ? k.specialPoint : '—') + '</td>';
@@ -838,7 +874,7 @@
         : '<div class="ba"><div class="ba-left"><div class="ba-slots" id="cbSlots"></div>' +
           '<div class="ba-picker" id="cbPicker"></div>' +
           '<label class="tacline" title="战术饮料（能量站）">' +
-          '<img src="assets/weapon-icons/' + encodeURIComponent('Wsp_SpEnergyStand00') + '.png" style="width:24px;height:24px;object-fit:contain">' +
+          '<img src="' + assetUrl('weapon', 'Wsp_SpEnergyStand00.png') + '" style="width:24px;height:24px;object-fit:contain">' +
           '<span class="sw"><input type="checkbox" id="cbTac"' + (tacticooler ? ' checked' : '') + '>' +
           '<span class="sl"></span></span></label></div>' +
           '<div class="ba-right" id="cbOut"></div></div>');
@@ -879,7 +915,7 @@
           build[r].map(function (id, c) {
             var key = (id && id !== 'Unknown' && G.skills[id]) ? id : 'Unknown';
             return '<span class="gl-circle' + (c === 0 ? ' big' : '') + '">' +
-              '<img src="assets/skill-icons/' + encodeURIComponent(key) + '.png"></span>';
+              '<img src="' + assetUrl('skill', key + '.png') + '"></span>';
           }).join('') + '</div>';
       }).join('');
     }
@@ -901,7 +937,7 @@
     });
     $('#cbOut').innerHTML =
       '<div class="weapon-line">' + mainWeaponIcon(w, 40) + typeIcon(w.cat, 24) +
-      '<div class="weapon-line-text"><b>' + esc(w.name) + '</b><span class="hint">' +
+      '<div class="weapon-line-text"><b>' + esc(weaponDisplayName(w)) + '</b><span class="hint">' +
       esc(w.type) + ' · 两套配装对比</span></div></div>' +
       '<div class="cmp-wrap">' +
       '<div class="cmp-side"><div class="calc-note">配装1</div>' + skillGrid(builds.a) + '</div>' +
@@ -928,7 +964,7 @@
     var on = editingCell && editingCell.r === r && editingCell.c === c;
     var key = (id && id !== 'Unknown' && G.skills[id]) ? id : 'Unknown';
     return '<button class="ba-cell' + (big ? ' main' : '') + (on ? ' on' : '') + '" data-cell="' + r + '-' + c + '">' +
-      '<img src="assets/skill-icons/' + encodeURIComponent(key) + '.png"></button>';
+      '<img src="' + assetUrl('skill', key + '.png') + '"></button>';
   }
 
   function renderBuildSlots() {
@@ -999,13 +1035,13 @@
       g.ids.forEach(function (id) {
         var s = G.skills[id] || {};
         html += '<button class="ba-pk' + (cur === id ? ' on' : '') + '" data-skill="' + id + '" data-group="' + gi + '" title="' + esc(s.name || id) + '">' +
-          '<img src="assets/skill-icons/' + encodeURIComponent(id) + '.png"></button>';
+          '<img src="' + assetUrl('skill', id + '.png') + '"></button>';
       });
       html += '</div></div>';
     });
     html += '<div class="ba-pickergroup"><div class="ba-pglabel">未选择</div><div class="ba-pickergrid">' +
       '<button class="ba-pk" data-skill="Unknown" data-group="-1" title="Unknown">' +
-      '<img src="assets/skill-icons/Unknown.png"></button></div></div>';
+      '<img src="' + assetUrl('skill', 'Unknown.png') + '"></button></div></div>';
     el.innerHTML = html;
 
     $('#baClear').addEventListener('click', function () {
@@ -1053,10 +1089,10 @@
 
     var html = '<div class="weapon-line">' +
       mainWeaponIcon(w, 44) + typeIcon(w.cat, 26) +
-      '<div class="weapon-line-text"><b>' + esc(w.name) + '</b><span class="hint">' + esc(w.type) +
+      '<div class="weapon-line-text"><b>' + esc(weaponDisplayName(w)) + '</b><span class="hint">' + esc(w.type) +
       ' · 总 AP ' + totalAp + ' / 57</span></div>' +
-      subWeaponIcon(w, 30) + '<span class="hint">' + esc(w.sub.name) + '</span>' +
-      specialWeaponIcon(w, 30) + '<span class="hint">' + esc(w.special.name) + '</span>' +
+      subWeaponIcon(w, 30) + '<span class="hint">' + esc(subDisplayName(w)) + '</span>' +
+      specialWeaponIcon(w, 30) + '<span class="hint">' + esc(specialDisplayName(w)) + '</span>' +
       '<button class="ghost" id="cbRaw" style="margin-left:auto">原始参数</button>' +
       '</div>';
 
@@ -1091,8 +1127,8 @@
           } else {
             var hasCurve = row.skill && ((row.keys && row.keys[0]) || row.kind === 'subInk');
             html += '<div class="ba-card">' +
-              (row.skill ? '<img class="card-skill" src="assets/skill-icons/' + encodeURIComponent(row.skill) +
-                '.png" title="' + esc(skillName(row.skill)) + '">' : '') +
+              (row.skill ? '<img class="card-skill" src="' + assetUrl('skill', row.skill + '.png') +
+                '" title="' + esc(skillName(row.skill)) + '">' : '') +
               '<div class="l">' + esc(row.label) + (r.ap ? '<span class="calc-ap">AP ' + r.ap + '</span>' : '') +
               (hasCurve ? '<button class="curvebtn" data-gi="' + gi2 + '" data-ri="' + ri + '" title="查看 AP 曲线">' +
                 '<svg width="13" height="13" viewBox="0 0 16 16"><path d="M1 14 L5 8 L9 10 L14 2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>' +
@@ -1397,7 +1433,12 @@
     out.sort(function (a, b) { return String(a.label).localeCompare(String(b.label), 'zh'); });
     return out;
   }
-  function slotCn(slot) { return { head: '头', clothes: '身', shoes: '脚' }[slot] || ''; }
+  function slotCn(slot) {
+    var zh = { head: '头', clothes: '身', shoes: '脚' };
+    var en = { head: 'Head', clothes: 'Body', shoes: 'Shoes' };
+    if (window.I18N && I18N.lang !== 'zh') return en[slot] || '';
+    return zh[slot] || '';
+  }
 
   var seedDrinks = (function () {
     try {
@@ -1447,7 +1488,7 @@
       }
     }
     el.innerHTML = file
-      ? '<img src="assets/gear/' + encodeURIComponent(file) + '" alt="">'
+      ? '<img src="' + img(file) + '" alt="">'
       : '<span class="cs-gearimg-ph">?</span>';
   }
 
@@ -1457,7 +1498,7 @@
     var on = activeSeedDrinks();
     el.innerHTML = G.wheel.map(function (k) {
       return '<div class="chip drinkchip' + (on.indexOf(k) >= 0 ? ' on' : '') + '" data-sdrink="' + k + '">' +
-        '<img src="assets/skill-icons/' + encodeURIComponent(k) + '.png">' + esc(skillName(k)) + '</div>';
+        '<img src="' + assetUrl('skill', k + '.png') + '">' + esc(skillName(k)) + '</div>';
     }).join('') +
       '<button class="ghost" id="csDrinkAll" style="font-size:11px;padding:3px 8px">全选</button>' +
       '<button class="ghost" id="csDrinkNone" style="font-size:11px;padding:3px 8px">清空</button>';
@@ -1567,7 +1608,7 @@
       pool.map(function (id) {
         var s = G.skills[id] || {};
         return '<button class="ba-pk' + (current === id ? ' on' : '') + '" data-sp="' + id + '" title="' + esc(s.name || id) + '">' +
-          '<img src="assets/skill-icons/' + encodeURIComponent(id) + '.png"></button>';
+          '<img src="' + assetUrl('skill', id + '.png') + '"></button>';
       }).join('') +
       '</div>' +
       '<div style="margin-top:10px"><button class="ghost" id="spClear">设为不限</button></div></div></div>';
@@ -1584,7 +1625,7 @@
   function filterCircleHtml(id, big, skill) {
     var key = (skill && skill !== 'Unknown' && G.skills[skill]) ? skill : 'Unknown';
     return '<button class="ba-cell' + (big ? ' main' : '') + '" data-fc="' + id + '" title="' + esc(skill ? skillName(skill) : '不限') + '">' +
-      '<img src="assets/skill-icons/' + encodeURIComponent(key) + '.png"></button>';
+      '<img src="' + assetUrl('skill', key + '.png') + '"></button>';
   }
 
   function renderFilter() {
@@ -1593,7 +1634,7 @@
     var drinkBoxes = G.wheel.map(function (k) {
       var on = filterState.drinks.indexOf(k) >= 0;
       return '<div class="chip drinkchip' + (on ? ' on' : '') + '" data-drink="' + k + '">' +
-        '<img src="assets/skill-icons/' + encodeURIComponent(k) + '.png">' + esc(skillName(k)) + '</div>';
+        '<img src="' + assetUrl('skill', k + '.png') + '">' + esc(skillName(k)) + '</div>';
     }).join('');
 
     el.innerHTML =
@@ -1764,7 +1805,7 @@
           if (GEAR_INDEX[i].slot === slotCn2 && GEAR_INDEX[i].name === g.name) { file = GEAR_INDEX[i].file; break; }
         }
       }
-      return file ? '<img class="fl-gearimg" src="assets/gear/' + encodeURIComponent(file) + '">'
+      return file ? '<img class="fl-gearimg" src="' + img(file) + '">'
         : '<span class="fl-gearimg ph">?</span>';
     }
     $('#flOut').innerHTML =
@@ -1912,19 +1953,20 @@
       var inp = $('#csGearSearch'), list = $('#csGearList'), sel = $('#csGear');
       if (!inp || !list || !sel) return;
       var cur = choices.filter(function (c) { return c.key === sel.value; })[0];
-      inp.value = cur ? cur.label : '';
+      inp.value = cur ? (window.I18N && I18N.lang !== 'zh' ? I18N.nGear(cur.label) : cur.label) : '';
       function close() { list.style.display = 'none'; }
+      function dispName(c) { return gearDisplayName(c.label); }
       function fill(q, show) {
         var hits = choices.filter(function (c) {
           if (!q) return true;
-          return c.label.indexOf(q) >= 0 || slotCn(c.slot).indexOf(q) >= 0;
+          return c.label.indexOf(q) >= 0 || slotCn(c.slot).indexOf(q) >= 0 || dispName(c).toLowerCase().indexOf(q.toLowerCase()) >= 0;
         }).slice(0, 200);
         list.innerHTML = hits.map(function (c) {
           var f = gearFileOf(c.slot, c.label);
           return '<div class="gsearch-item" data-key="' + esc(c.key) + '">' +
-            (f ? '<img class="gs-ico" src="assets/gear/' + encodeURIComponent(f) + '">'
+            (f ? '<img class="gs-ico" src="' + img(f) + '">'
                : '<span class="gs-ico ph">?</span>') +
-            '<span class="gs-name">' + esc(c.label) + '</span>' +
+            '<span class="gs-name">' + esc(dispName(c)) + '</span>' +
             '<span class="hint">' + esc(slotCn(c.slot)) + '</span></div>';
         }).join('') || '<div class="hint" style="padding:6px 10px">没有匹配</div>';
         list.querySelectorAll('.gsearch-item').forEach(function (it) {
@@ -1938,7 +1980,7 @@
       fill('', false);
       function pick(c) {
         sel.value = c.key;
-        inp.value = c.label;
+        inp.value = (window.I18N && I18N.lang !== 'zh') ? I18N.nGear(c.label) : c.label;
         if (c.seed != null) $('#csSeed').value = '0x' + c.seed.toString(16).toUpperCase();
         renderCsGearImg(c);
         close();
@@ -2043,10 +2085,13 @@
     }).join('');
 
     $('#csOut').innerHTML =
-      '<div class="calc-note">品牌：<b>' + esc(brand ? brand.name : st.brandId) + '</b>' +
-      '（' + esc(st.brandId) + '）· 偏好：' + esc(skillName(brand && brand.usual)) + '（10）/ ' +
-      esc(skillName(brand && brand.unusual)) + '（1）· 饮料券 ' +
-      (activeSeedDrinks().length ? activeSeedDrinks().length + ' 张' : '无') + '</div>' +
+      '<div class="calc-note">' + (window.I18N && I18N.lang !== 'zh' ? 'Brand: ' : '品牌：') +
+      '<b>' + esc(brand ? brandDisplayName(st.brandId, brand.name) : st.brandId) + '</b>' +
+      '（' + esc(st.brandId) + '）· ' + (window.I18N && I18N.lang !== 'zh' ? 'usual: ' : '偏好：') +
+      esc(skillName(brand && brand.usual)) + '（10）/ ' +
+      esc(skillName(brand && brand.unusual)) + '（1）· ' +
+      (window.I18N && I18N.lang !== 'zh' ? ('Drink Ticket: ' + (activeSeedDrinks().length || 'None'))
+        : ('饮料券 ' + (activeSeedDrinks().length ? activeSeedDrinks().length + ' 张' : '无'))) + '</div>' +
       '<table class="calc-table"><thead><tr>' +
       (multi ? '<th>饮料券</th>' : '') +
       '<th>技能槽</th><th>装备能力</th><th>新种子</th><th>操作</th></tr></thead><tbody>' +

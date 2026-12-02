@@ -28,14 +28,17 @@
     var key = (id && id !== 'Unknown' && G.skills[id]) ? id : 'Unknown';
     var title = key === 'Unknown' ? '未解锁' : (G.skills[key] ? G.skills[key].name : key);
     return '<span class="gl-circle' + (big ? ' big' : '') + '">' +
-      '<img src="assets/skill-icons/' + encodeURIComponent(key) + '.png" title="' + esc(title) + '"></span>';
+      '<img src="' + assetUrl('skill', key + '.png') + '" title="' + esc(title) + '"></span>';
   }
   function short(id) { var s = G.skills && G.skills[id]; return s ? s.short : ''; }
   function brandName(id, fallback) {
     var b = id && G.brands[id];
     return b ? b.name : (fallback || '');
   }
-  function slotCn(slot) { return { head: '头', clothes: '身', shoes: '脚' }[slot] || ''; }
+  function slotCn(slot) {
+    if (window.I18N && I18N.lang !== 'zh') return { head: 'Head', clothes: 'Body', shoes: 'Shoes' }[slot] || '';
+    return { head: '头', clothes: '身', shoes: '脚' }[slot] || '';
+  }
 
   function filtered() {
     var db = D.load();
@@ -58,7 +61,13 @@
     var db = D.load();
     var c = D.counts(db);
     var cnt = $('#glCount');
-    if (cnt) cnt.textContent = c.total ? ('共 ' + c.total + ' 件（头 ' + c.head + ' / 身 ' + c.clothes + ' / 脚 ' + c.shoes + '）') : '还没有数据';
+    if (cnt) {
+      var en = window.I18N && I18N.lang !== 'zh';
+      cnt.textContent = c.total
+        ? (en ? (c.total + ' items (Head ' + c.head + ' / Body ' + c.clothes + ' / Shoes ' + c.shoes + ')')
+              : ('共 ' + c.total + ' 件（头 ' + c.head + ' / 身 ' + c.clothes + ' / 脚 ' + c.shoes + '）'))
+        : (en ? 'No data yet' : '还没有数据');
+    }
     renderSlotChips();
     renderSkillChips();
     renderBrandChips();
@@ -78,11 +87,11 @@
       return '<div class="card gl-card" data-key="' + esc(g.slot + ':' + g.name) + '">' +
         '<div class="gl-head">' +
         (imgFile
-          ? '<img class="gl-gearimg" src="assets/gear/' + encodeURIComponent(imgFile) + '" alt="">'
+          ? '<img class="gl-gearimg" src="' + img(imgFile) + '" alt="">'
           : '<span class="gl-gearimg placeholder"></span>') +
         '<div class="gl-title">' +
-        '<div class="name">' + esc(g.name) + '</div>' +
-        '<div class="sub">' + esc(brandName(g.brand, g.brandName)) + ' · ' + slotCn(g.slot) +
+        '<div class="name">' + esc(window.I18N ? I18N.nGear(g.name) : g.name) + '</div>' +
+        '<div class="sub">' + esc(window.I18N && I18N.lang !== 'zh' ? I18N.nBrand(g.brand, brandName(g.brand, g.brandName)) : brandName(g.brand, g.brandName)) + ' · ' + slotCn(g.slot) +
         (allUnknown ? ' · <span class="gl-new">新装备</span>' : ' · ' + known + '/3') +
         '</div></div></div>' +
         '<div class="gl-slots">' + skillCir(g.main, true) + subsHtml + '</div>' +
@@ -125,12 +134,12 @@
     overlay.id = 'gearDialog';
     overlay.innerHTML =
       '<div class="rawbox" style="width:min(520px,94vw)">' +
-        '<div class="rawhead"><b>' + esc(g.name) + '</b>' +
+        '<div class="rawhead"><b>' + esc(window.I18N ? I18N.nGear(g.name) : g.name) + '</b>' +
         '<span>' + esc(slotCn(g.slot)) + ' · ' + esc(brandName(g.brand, g.brandName)) + '</span>' +
         '<button class="ghost" id="gdClose">关闭</button></div>' +
         '<div style="padding:16px">' +
           '<div class="gd-top">' +
-            (imgFile ? '<img class="gd-img" src="assets/gear/' + encodeURIComponent(imgFile) + '">' : '') +
+            (imgFile ? '<img class="gd-img" src="' + img(imgFile) + '">' : '') +
             '<div class="gd-slots">' + skillCir(g.main, true) +
               (g.subs || []).map(function (x) { return skillCir(x); }).join('') + '</div>' +
           '</div>' +
@@ -209,7 +218,7 @@
       var on = state.brands.has(id);
       el.insertAdjacentHTML('beforeend',
         '<div class="chip brandchip' + (on ? ' on' : '') + '" data-glbrand="' + id + '" title="' + esc(G.brands[id].name) + '">' +
-        '<img src="assets/brand/' + encodeURIComponent(id) + '.png">' + esc(G.brands[id].name) + '</div>');
+        '<img src="' + assetUrl('brand', id + '.png') + '">' + esc(window.I18N && I18N.lang !== 'zh' ? I18N.nBrand(id, G.brands[id].name) : G.brands[id].name) + '</div>');
     });
   }
 
@@ -226,7 +235,8 @@
       var on = state.skills.has(id);
       el.insertAdjacentHTML('beforeend',
         '<div class="chip ' + (on ? 'on' : '') + '" data-glskill="' + id + '" title="' + esc(G.skills[id].name) + '">' +
-        '<img src="assets/skill-icons/' + encodeURIComponent(id) + '.png">' + esc(G.skills[id].short || id) + '</div>');
+        '<img src="' + assetUrl('skill', id + '.png') + '">' +
+        esc((window.I18N && I18N.skill(id)) || G.skills[id].short || id) + '</div>');
     });
   }
 

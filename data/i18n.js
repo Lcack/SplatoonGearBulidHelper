@@ -1,6 +1,21 @@
 /* 界面文本双语词典：中文 → 英文。渲染后由 applyLang() 遍历文本节点替换。 */
 (function () {
   var EN = {
+    '使用': 'Use',
+    '饮料券 获得': 'drink ticket →',
+    '碎片 获得': 'chunk →',
+    '碎片 替代': 'chunk replace',
+    '不使用饮料券 获得': 'No ticket →',
+    '喝': 'Drink',
+    '饮料': 'Drink Ticket', '件装备': 'items',
+    '提升等级 到即将升级到': 'level up to',
+    '更新': 'Update',
+    '次种子': 'seed rolls',
+    '按部位分列': 'Columns by slot',
+    '无饮料': 'No ticket',
+    '多饮料': 'Multiple',
+
+    '点击编辑': 'Click to edit', '点击查看明细': 'Click for details', '还没有数据': 'No data yet',
     /* 导航 */
     '装备制作步骤': 'Crafting Steps', '统一规划': 'Unified', '头身脚三列': 'Head / Body / Shoes columns',
     '按装备分类': 'By gear', '按操作分类': 'By step', '喝饮料': 'with drink', '无': 'None', '任意': 'Any', '件': 'items', '装备库': 'Gear Library', '种子预测': 'Seed Predictor', '待完成装备': 'Pending Gear',
@@ -226,12 +241,69 @@
     });
   }
 
+  /* ---------- 名称翻译（来自 data/lang_names.js 的 EUen 语言表） ---------- */
+  var NAME_REV = null;   // 中文名 -> RowId
+  function nameTable() {
+    return window.LANG_NAMES || null;
+  }
+  function gearRev() {
+    if (NAME_REV) return NAME_REV;
+    var t = nameTable();
+    if (!t || !t.gearCn) return (NAME_REV = {});
+    NAME_REV = {};
+    Object.keys(t.gearCn).forEach(function (rid) {
+      var cn = t.gearCn[rid];
+      if (cn) NAME_REV[cn] = rid;
+    });
+    return NAME_REV;
+  }
+
   window.I18N = {
     get lang() { return LANG; },
     t: t,
     skill: function (id) {
       if (LANG === 'zh') return null;
+      var t = nameTable();
+      if (t && t.power && t.power[id]) return t.power[id];
       return SKILL_EN[id] || null;
+    },
+    /* 装备：传入界面里显示的中文名，返回英文名 */
+    gear: function (cnName) {
+      if (LANG === 'zh') return null;
+      var t = nameTable();
+      if (!t || !t.gear) return null;
+      var rid = gearRev()[cnName];
+      return rid ? (t.gear[rid] || null) : null;
+    },
+    brand: function (id) {
+      if (LANG === 'zh') return null;
+      var t = nameTable();
+      return (t && t.brand && t.brand[id]) || null;
+    },
+    weapon: function (row) {
+      if (LANG === 'zh') return null;
+      var t = nameTable();
+      return (t && t.weapon && t.weapon[row]) || null;
+    },
+    subWeapon: function (key) {
+      if (LANG === 'zh') return null;
+      var t = nameTable();
+      return (t && t.sub && t.sub[key]) || null;
+    },
+    specialWeapon: function (key) {
+      if (LANG === 'zh') return null;
+      var t = nameTable();
+      return (t && t.special && t.special[key]) || null;
+    },
+    /* 统一入口：优先英文名，没有就回退原值 */
+    nGear: function (cnName, fallback) {
+      return window.I18N.gear(cnName) || fallback || cnName;
+    },
+    nBrand: function (id, fallback) {
+      return window.I18N.brand(id) || fallback || id;
+    },
+    nWeapon: function (row, fallback) {
+      return window.I18N.weapon(row) || fallback || row;
     },
     applyLang: applyLang,
     translate: function () { translateTree(document.body); }
@@ -244,8 +316,21 @@
       sel.value = LANG;
       sel.addEventListener('change', function () {
         applyLang(sel.value);
-        if (sel.value === 'zh') location.reload();
+        /* 各页内容是渲染时按语言生成的，切换后必须重绘一次，直接刷新最稳 */
+        location.reload();
       });
     }
   });
+
+  /* 页面首次渲染发生在 i18n 之前，加载完成后按当前语言重绘一次 */
+  setTimeout(function () {
+    try { if (typeof render === 'function') render(); } catch (e) {}
+    try { if (window.GEARLIB && GEARLIB.render) GEARLIB.render(); } catch (e) {}
+    try {
+      if (window.CALC && CALC.render) {
+        var h = (location.hash || '').replace('#', '');
+        if (['calc-seed', 'calc-build', 'calc-object'].indexOf(h) >= 0) CALC.render(h);
+      }
+    } catch (e) {}
+  }, 0);
 })();
