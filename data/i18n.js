@@ -2,7 +2,8 @@
 (function () {
   var EN = {
     /* 导航 */
-    '无': 'None', '任意': 'Any', '件': 'items', '装备库': 'Gear Library', '种子预测': 'Seed Predictor', '待完成装备': 'Pending Gear',
+    '装备制作步骤': 'Crafting Steps', '统一规划': 'Unified', '头身脚三列': 'Head / Body / Shoes columns',
+    '按装备分类': 'By gear', '按操作分类': 'By step', '喝饮料': 'with drink', '无': 'None', '任意': 'Any', '件': 'items', '装备库': 'Gear Library', '种子预测': 'Seed Predictor', '待完成装备': 'Pending Gear',
     '装备制作步骤': 'Crafting Steps', '已完成装备': 'Completed', '配装工具': 'Build Tools',
     '备忘录': 'Notes', '设置': 'Settings', '配装分析': 'Build Analyzer', '对物伤害': 'Object Damage',
     '对枪分析': 'Duel Analyzer', '配装对比': 'Compare Builds',

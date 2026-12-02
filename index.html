@@ -126,6 +126,13 @@ button.ghost{background:transparent}
 .planrow img.pv{width:24px;height:24px;object-fit:contain}
 #atSteps .steplist,.steplist{display:block}
 #atSteps{margin-top:6px}
+.tabsep{width:1px;background:var(--border);margin:4px 6px}
+.todocols{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.todocol{background:rgba(255,255,255,.02);border:1px solid var(--border);border-radius:10px;padding:10px}
+.todocolhead{font-size:12px;color:var(--muted);margin-bottom:8px;display:flex;justify-content:space-between}
+.todocol .row{margin-bottom:8px}
+.lvdrink{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--muted);margin-left:6px}
+.lvdrink input{accent-color:var(--accent)}
 .edstepline{display:flex;gap:6px;align-items:center;margin-bottom:6px;font-size:12.5px;
   padding:5px 8px;background:var(--panel2);border-radius:7px;flex-wrap:wrap}
 .edstepline .rm{margin-left:auto;color:#e06767;cursor:pointer;font-size:15px;font-weight:700;padding:0 4px}
@@ -414,10 +421,13 @@ img[src=""],img[src$="/"]{display:none}
     </section>
 
     <section class="view" id="view-todo">
-      <h2>TODO</h2>
+      <h2>装备制作步骤</h2>
       <div class="tabs">
         <div class="tab on" data-tab="drink">按装备分类</div>
         <div class="tab" data-tab="act">按操作分类</div>
+        <div class="tabsep"></div>
+        <div class="tab on" data-layout="unified">统一规划</div>
+        <div class="tab" data-layout="columns">头身脚三列</div>
       </div>
       <div class="bar"><div class="grp" id="todoDrinkFilter"><label>饮料</label></div></div>
       <div id="todoBody"></div>
@@ -631,7 +641,7 @@ DONE.forEach(d => { if(!d.plan) d.plan = {main:d.main, subs:d.subs}; });
 const S = {
   view: (location.hash.replace('#','') || 'gearlib'),
   libSlots:new Set(), libSkills:new Set(), search:'',
-  todoTab:'drink', todoDrinks:new Set(),
+  todoTab:'drink', todoLayout:'unified', todoDrinks:new Set(),
   doneSlots:new Set(), doneSkills:new Set(), circles:[2,2,2,2],
   editing:null,   // {mode:'new'|'edit', gear, targetList}
 };
@@ -681,7 +691,7 @@ function renderRichText(text){
 function stepBody(s){
   switch(s.t){
     case 'seed': return `更新 <b>${s.x||0}</b> 次种子`;
-    case 'level': return `提升等级到即将升级到 <b>${s.x||1}</b> 级`;
+    case 'level': return `提升等级到即将升级到 <b>${s.x||1}</b> 级` + (s.d ? ` ${skillImg(s.d)} <span>饮料券</span>` : '');
     case 'drink': return `${skillImg(s.d)} <span>饮料券 →</span> ${skillImg(s.g)}`;
     case 'chunk': return `${skillImg(s.g)} <span>碎片 → 获得</span>`;
     case 'chunk_replace': return `${skillImg(s.g)} <span>替代</span> ${skillImg(s.r)}`;
@@ -765,9 +775,25 @@ function renderLib(){
 function todoGears(){
   return GEARS.filter(g => S.todoDrinks.size ? S.todoDrinks.has(g.drink) : true);
 }
+function todoLayoutBlock(title, items, renderItem){
+  if(S.todoLayout !== 'columns'){
+    return `<div class="block"><h3>${title}</h3>${items.map(renderItem).join('')}</div>`;
+  }
+  const cols = { '头': [], '身': [], '脚': [] };
+  items.forEach(it => {
+    const k = (it.g && it.g.slot) || '—';
+    (cols[k] = cols[k] || []).push(it);
+  });
+  const order = ['头','身','脚'];
+  return `<div class="block"><h3>${title}</h3><div class="todocols">` +
+    order.map(sl => `<div class="todocol"><div class="todocolhead">${sl}<span class="cnt">${(cols[sl]||[]).length}</span></div>` +
+      ((cols[sl]||[]).length ? (cols[sl]||[]).map(renderItem).join('') : '<div class="emptyhint">—</div>') +
+      `</div>`).join('') + `</div></div>`;
+}
 function renderTodo(){
   renderTodoDrinkChips();
-  document.querySelectorAll('#view-todo .tab').forEach(t => t.classList.toggle('on', t.dataset.tab === S.todoTab));
+  document.querySelectorAll('#view-todo .tab[data-tab]').forEach(t => t.classList.toggle('on', t.dataset.tab === S.todoTab));
+  document.querySelectorAll('#view-todo .tab[data-layout]').forEach(t => t.classList.toggle('on', t.dataset.layout === S.todoLayout));
   const body = $('#todoBody');
   const gears = todoGears();
   let html = '';
@@ -780,11 +806,12 @@ function renderTodo(){
     });
     const keys = Object.keys(groups);
     if(!keys.length){ body.innerHTML = '<div class="emptyhint">这瓶饮料下没有待办</div>'; return; }
-    html = keys.map(k => `
-      <div class="block">
-        <h3>${drinkLabel(k)} <span class="cnt">${groups[k].length} 件装备</span></h3>
-        ${groups[k].map(({g,open}) => `
-          <div class="row">
+    html = keys.map(k => todoLayoutBlock(
+      drinkLabel(k) + ' <span class="cnt">' + groups[k].length + ' 件装备</span>',
+      groups[k],
+      function(it){
+        const g = it.g, open = it.open;
+        return `<div class="row">
             ${g.file ? `<img class="face" src="${img(g.file)}" title="${esc(g.name)}">` : ''}
             <div class="who">${esc(g.name)}<div class="hint">${g.slot||'—'}</div></div>
             <div class="what">${open.map(o=>`
@@ -792,8 +819,8 @@ function renderTodo(){
                 <input type="checkbox" data-k="${g._k}" data-si="${o.i}">
                 <span>${stepBody(o.s)}</span>
               </label>`).join('')}</div>
-          </div>`).join('')}
-      </div>`).join('');
+          </div>`;
+      })).join('');
   } else {
     // 按步骤在各自装备里的位置分层：第 1 步全部排前面，第 2 步其次，同层按装备顺序
     const rows = [];
@@ -805,11 +832,11 @@ function renderTodo(){
       if(!layers.has(r.i)) layers.set(r.i, []);
       layers.get(r.i).push(r);
     });
-    html = [...layers.keys()].sort((a,b)=>a-b).map(k => `
-      <div class="block">
-        <h3>第 ${k+1} 步 <span class="cnt">${layers.get(k).length} 项</span></h3>
-        ${layers.get(k).map(r => `
-          <div class="row">
+    html = [...layers.keys()].sort((a,b)=>a-b).map(k => todoLayoutBlock(
+      '第 ' + (k+1) + ' 步 <span class="cnt">' + layers.get(k).length + ' 项</span>',
+      layers.get(k),
+      function(r){
+        return `<div class="row">
             ${r.g.file ? `<img class="face" src="${img(r.g.file)}" title="${esc(r.g.name)}">` : ''}
             <div class="who">${esc(r.g.name)}<div class="hint">${r.g.slot||'—'} · ${TYPES[r.s.t]||''}</div></div>
             <div class="what">
@@ -818,8 +845,8 @@ function renderTodo(){
                 <span>${stepBody(r.s)}</span>
               </label>
             </div>
-          </div>`).join('')}
-      </div>`).join('');
+          </div>`;
+      })).join('');
   }
   body.innerHTML = html;
 }
@@ -1007,6 +1034,7 @@ document.addEventListener('click', e => {
   }
   const tab = e.target.closest('.tab');
   if(tab && tab.dataset.tab){ S.todoTab = tab.dataset.tab; renderTodo(); return; }
+  if(tab && tab.dataset.layout){ S.todoLayout = tab.dataset.layout; renderTodo(); return; }
   const btn = e.target.closest('button[data-act]');
   if(btn && btn.dataset.act === 'edit'){
     const g = GEARS.find(x => x._k === btn.dataset.k);
@@ -1177,7 +1205,11 @@ function paramsHtml(t, edit, g){
     return `<input type="number" class="pX" min="0" value="${edit ? (edit.x||0) : 4}" style="width:70px"> 次`;
   if(t === 'level'){
     const got = (g.steps || []).filter(s => ['drink','chunk','no_drink'].includes(s.t)).length;
-    return `<input type="number" class="pX" min="1" max="9" value="${edit ? (edit.x||1) : got + 1}" style="width:60px"> 级`;
+    const hasD = edit && edit.d ? edit.d : '';
+    return `<input type="number" class="pX" min="1" max="9" value="${edit ? (edit.x||1) : got + 1}" style="width:60px"> 级
+      <label class="lvdrink"><input type="checkbox" class="pLvDrink" ${hasD ? 'checked' : ''}
+        onchange="var w=this.parentNode.parentNode;var d=w.querySelector('.pD');if(d)d.style.display=this.checked?'':'none'"> 喝饮料</label>
+      <span class="pDwrap" style="display:${hasD ? '' : 'none'}">${skillSelect(hasD, 'pD', SUB_POOL)}</span>`;
   }
   if(t === 'drink')
     return `${skillSelect(edit ? (edit.d||'') : nextSub, 'pD', SUB_POOL)} 饮料券 → ${skillSelect(edit ? (edit.g||'') : nextSub, 'pG', SUB_POOL)}`;
@@ -1288,6 +1320,10 @@ function collectParams(box, t){
   const q = sel => box.querySelector(sel);
   const st = {t, ok:0};
   if(t === 'seed' || t === 'level') st.x = parseInt(q('.pX').value, 10) || 0;
+  if(t === 'level') {
+    const ck = q('.pLvDrink');
+    if(ck && ck.checked && q('.pD')) st.d = q('.pD').value;
+  }
   else if(t === 'drink'){ st.d = q('.pD').value; st.g = q('.pG').value; }
   else if(t === 'chunk') st.g = q('.pG').value;
   else if(t === 'chunk_replace'){ st.g = q('.pG').value; st.r = q('.pR').value; }
