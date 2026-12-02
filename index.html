@@ -141,6 +141,17 @@ details.todocol summary{cursor:pointer;list-style:none}
 details.todocol summary::-webkit-details-marker{display:none}
 details.todocol summary:before{content:'▸ ';color:var(--accent)}
 details.todocol[open] summary:before{content:'▾ '}
+.geartip{position:fixed;z-index:200;left:-9999px;top:-9999px;background:var(--panel);border:1px solid var(--border);
+  border-radius:12px;padding:10px 12px;box-shadow:0 14px 40px rgba(0,0,0,.6);pointer-events:none;min-width:190px}
+.gt-top{display:flex;gap:10px;align-items:flex-start}
+.gt-face{width:48px;height:48px;object-fit:contain;background:var(--panel2);border-radius:9px;flex:0 0 auto}
+.gt-meta{min-width:0}
+.gt-name{font-size:13px;font-weight:700;margin-bottom:2px;line-height:1.25;color:var(--text)}
+.gt-sub{font-size:11px;color:var(--muted)}
+.gt-skills{display:flex;align-items:center;gap:5px;margin-top:7px}
+.gt-skills .gl-circle{width:28px;height:28px}
+.gt-skills .gl-circle.big{width:36px;height:36px}
+.gt-skills .gl-circle img{width:100%;height:100%;object-fit:contain}
 .todocols{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .todocol{background:rgba(255,255,255,.02);border:1px solid var(--border);border-radius:10px;padding:10px}
 .todocolhead{font-size:12px;color:var(--muted);margin-bottom:8px;display:flex;justify-content:space-between}
@@ -914,12 +925,11 @@ function renderTodo(){
       groups[k],
       function(it){
         const g = it.g, open = it.open;
-        return `<div class="row">
-            ${g.file ? `<img class="face" src="${img(g.file)}" title="${esc(g.name)}">` : ''}
+        return `<div class="row" data-gear="${g._k}">
+            ${g.file ? `<img class="face" src="${img(g.file)}">` : ''}
             <div class="who">${esc(g.name)}<div class="hint">${g.slot||'—'}</div></div>
             <div class="what">${open.map(o=>`
               <label class="step" data-k="${g._k}" data-si="${o.i}">
-                <span class="drag" draggable="true">☰</span>
                 <input type="checkbox" data-k="${g._k}" data-si="${o.i}">
                 <span>${stepBody(o.s)}</span>
               </label>`).join('')}</div>
@@ -940,12 +950,11 @@ function renderTodo(){
       '第 ' + (k+1) + ' 步 <span class="cnt">' + layers.get(k).length + ' 项</span>',
       layers.get(k),
       function(r){
-        return `<div class="row">
-            ${r.g.file ? `<img class="face" src="${img(r.g.file)}" title="${esc(r.g.name)}">` : ''}
+        return `<div class="row" data-gear="${r.g._k}">
+            ${r.g.file ? `<img class="face" src="${img(r.g.file)}">` : ''}
             <div class="who">${esc(r.g.name)}<div class="hint">${r.g.slot||'—'} · ${TYPES[r.s.t]||''}</div></div>
             <div class="what">
               <label class="step" data-k="${r.g._k}" data-si="${r.i}">
-                <span class="drag" draggable="true">☰</span>
                 <input type="checkbox" data-k="${r.g._k}" data-si="${r.i}">
                 <span>${stepBody(r.s)}</span>
               </label>
@@ -954,7 +963,71 @@ function renderTodo(){
       })).join('');
   }
   body.innerHTML = html;
-  bindTodoStepDrag();
+  bindGearTips();
+}
+function bindGearTips(){
+  document.querySelectorAll('#todoBody .row[data-gear]').forEach(function(row){
+    var k = row.dataset.gear;
+    var g = GEARS.filter(function(x){ return x._k === k; })[0];
+    if(!g) return;
+    var hot = row.querySelector('.face') || row.querySelector('.who');
+    if(!hot) return;
+    hot.addEventListener('mouseenter', function(e){ showGearTip(e, g); });
+    try{
+      if(new URLSearchParams(location.search).get('sim') === 'tip'){
+        setTimeout(function(){
+          try { showGearTip({clientX: 400, clientY: 300}, g); }
+          catch(err){
+            var d = document.createElement('div');
+            d.style.cssText = 'position:fixed;top:70px;left:20px;color:#ff6b6b;z-index:9999;font-size:13px;background:#000;padding:6px';
+            d.textContent = 'TIPERR: ' + err.message;
+            document.body.appendChild(d);
+          }
+        }, 400);
+      }
+    }catch(e){}
+    hot.addEventListener('mousemove', function(e){ moveGearTip(e); });
+    hot.addEventListener('mouseleave', hideGearTip);
+  });
+}
+function hideGearTip(){
+  var t = document.getElementById('gearTip');
+  if(t) t.remove();
+}
+function moveGearTip(e){
+  var t = document.getElementById('gearTip');
+  if(!t) return;
+  var r = t.getBoundingClientRect();
+  var x = Math.min(e.clientX + 16, window.innerWidth - r.width - 12);
+  var y = Math.min(e.clientY + 16, window.innerHeight - r.height - 12);
+  t.style.left = x + 'px';
+  t.style.top = y + 'px';
+}
+function showGearTip(e, g){
+  hideGearTip();
+  var plan = g.plan || { main: '', subs: [] };
+  var subs = [plan.subs[0]||'', plan.subs[1]||'', plan.subs[2]||''];
+  function cir(id, big){
+    var key = id || 'Unknown';
+    return '<span class="gl-circle' + (big ? ' big' : '') + '">' +
+      '<img src="' + BASE + 'skill-icons/' + encodeURIComponent(key) + '.png"></span>';
+  }
+  var el = document.createElement('div');
+  el.id = 'gearTip';
+  el.className = 'geartip';
+  el.innerHTML =
+    '<div class="gt-top">' +
+      (g.file ? '<img class="gt-face" src="' + img(g.file) + '">' : '') +
+      '<div class="gt-meta">' +
+        '<div class="gt-name">' + esc(g.name) + '</div>' +
+        '<div class="gt-sub">' + esc(g.slot || '—') +
+          (g.drink && g.drink !== 'none' ? ' · ' + drinkLabel(g.drink) : '') + '</div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="gt-skills">' + cir(plan.main, true) +
+      subs.map(function(s){ return cir(s, false); }).join('') + '</div>';
+  document.body.appendChild(el);
+  moveGearTip(e);
 }
 function bindTodoStepDrag(){
   var from = null;
