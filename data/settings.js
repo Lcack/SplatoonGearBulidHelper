@@ -6,6 +6,44 @@
   if (!G || !D) return;
   var $ = function (s, r) { return (r || document).querySelector(s); };
 
+  /* ---- SeedKey ---- */
+  /* 用 SeedKey 给库里所有「还没有种子」的装备算初始种子。key/h 只留在本机 localStorage。 */
+  function fillSeedsFromKey(key, h, label) {
+    var msg = $('#skMsg');
+    if (!window.SEEDKEY) return { ok: false, reason: 'seedkey 模块未加载' };
+    var id = SEEDKEY.decode(key, h);
+    if (!id) return { ok: false, reason: 'UserKey 与 H 不匹配（校验失败）' };
+    var db = D.load();
+    var changed = 0, skipped = 0, missing = 0;
+    Object.keys(db.gear).forEach(function (k) {
+      var g = db.gear[k];
+      if (!g || !g.gearId) { missing++; return; }
+      if (g.seed) { skipped++; return; }
+      g.seed = SEEDKEY.derive(id, g.slot, g.gearId);
+      changed++;
+    });
+    D.save(db);
+    try { localStorage.setItem('splat3_seedkey', JSON.stringify({ key: key, h: h })); } catch (e) {}
+    if (msg) {
+      msg.className = 'hint';
+      msg.textContent = (label || '已保存 SeedKey') + '：填充 ' + changed + ' 件，跳过已有种子 ' + skipped + ' 件' +
+        (missing ? '，缺 gearId ' + missing + ' 件' : '');
+    }
+    return { ok: true, filled: changed, skipped: skipped, missing: missing };
+  }
+
+  function applySeedKey() {
+    var msg = $('#skMsg');
+    if (!window.SEEDKEY) { msg.textContent = 'seedkey 模块未加载'; return; }
+    var key = ($('#skKey').value || '').trim();
+    var hRaw = ($('#skH').value || '').trim();
+    if (!key || !hRaw) { msg.textContent = '请填写 UserKey 和 H'; return; }
+    var h = /^0x/i.test(hRaw) ? parseInt(hRaw, 16) : parseInt(hRaw, 10);
+    if (!isFinite(h)) { msg.textContent = 'H 不是有效数字'; return; }
+    var r = fillSeedsFromKey(key, h, '已保存 SeedKey');
+    if (!r.ok) { msg.textContent = r.reason; }
+  }
+
   function readFile(input, cb) {
     var f = input.files && input.files[0];
     if (!f) return;
@@ -90,4 +128,63 @@
   if (window.CALC) window.CALC.register('settings', render);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
   else bind();
+  render();
+  /* 每局经验 */
+  (function () {
+    var inp = $('#expPerMatch');
+    if (!inp) return;
+    var cur = 1000;
+    try { cur = parseInt(localStorage.getItem('splat3_exp_per_match') || '1000', 10) || 1000; } catch (e) {}
+    inp.value = cur;
+    inp.addEventListener('change', function () {
+      var v = parseInt(inp.value, 10);
+      if (!isFinite(v) || v < 100) { v = 1000; }
+      inp.value = v;
+      try { localStorage.setItem('splat3_exp_per_match', v); } catch (e) {}
+      if (typeof renderTodo === 'function') renderTodo();
+    });
+  })();
+
+  /* 主题切换 */
+  (function () {
+    var sel = $('#themeSelect');
+    if (!sel) return;
+    var cur = 'dark';
+    try { cur = localStorage.getItem('splat3_theme') || 'dark'; } catch (e) {}
+    try {
+      var qt = new URLSearchParams(location.search).get('theme');
+      if (qt === 'light' || qt === 'dark') cur = qt;
+    } catch (e) {}
+    sel.value = cur;
+    document.documentElement.dataset.theme = cur;
+    sel.addEventListener('change', function () {
+      document.documentElement.dataset.theme = sel.value;
+      try { localStorage.setItem('splat3_theme', sel.value); } catch (e) {}
+    });
+  })();
+
+  var skBtn = $('#skApply');
+  if (skBtn) {
+    skBtn.addEventListener('click', applySeedKey);
+    try {
+      var saved = JSON.parse(localStorage.getItem('splat3_seedkey') || 'null');
+      var boot = window.__SEEDKEY || saved;
+      if (boot && boot.key) {
+        $('#skKey').value = boot.key;
+        $('#skH').value = boot.h;
+      }
+    } catch (e) {}
+  }
+  if (window.GEARLIB) window.GEARLIB.render();
+
+  /* 启动时若 personal/seedkey.js 提供了 SeedKey，自动补齐空缺的种子 */
+  try {
+    var bootKey = window.__SEEDKEY || (function () {
+      var saved = JSON.parse(localStorage.getItem('splat3_seedkey') || 'null');
+      return saved && saved.key && saved.h ? saved : null;
+    })();
+    if (bootKey && window.SEEDKEY) {
+      fillSeedsFromKey(bootKey.key, bootKey.h, '已从本机 SeedKey 自动填充');
+    }
+  } catch (e) {}
 })();

@@ -8,7 +8,20 @@
   --bg:#191a1c; --panel:#232427; --panel2:#2b2d31; --border:#3a3d42;
   --text:#e8e8ea; --muted:#969ba3; --accent:#a882ff; --accent2:#7c5cff;
   --ok:#5ec98d; --warn:#e0b155;
+  color-scheme: dark;
 }
+html[data-theme="light"]{
+  --bg:#f4f5f7; --panel:#ffffff; --panel2:#eef0f3; --border:#d7dbe0;
+  --text:#20232a; --muted:#6b7280; --accent:#7c5cff; --accent2:#6b46ff;
+  --ok:#2f9e63; --warn:#b4791f;
+  color-scheme: light;
+}
+html[data-theme="light"] body{background:var(--bg);color:var(--text)}
+html[data-theme="light"] .card,html[data-theme="light"] .block,html[data-theme="light"] .ba-card,
+html[data-theme="light"] .todocol,html[data-theme="light"] .rawbox{box-shadow:0 1px 2px rgba(16,24,40,.06)}
+html[data-theme="light"] .rawmodal{background:rgba(15,18,25,.45)}
+html[data-theme="light"] .geartip{box-shadow:0 12px 30px rgba(16,24,40,.18)}
+
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
   font:14px/1.5 system-ui,"Microsoft YaHei",sans-serif}
@@ -157,6 +170,8 @@ details.todocol[open] summary:before{content:'▾ '}
 .todocolhead{font-size:12px;color:var(--muted);margin-bottom:8px;display:flex;justify-content:space-between}
 .todocol .row{margin-bottom:8px}
 .statscard:hover{border-color:var(--accent);background:rgba(168,130,255,.08)}
+.frow .switchline{margin-left:6px;margin-right:6px}
+.frow .switchline + .switchline{margin-left:22px;padding-left:20px;border-left:1px solid var(--border)}
 .lvlcircle{padding:0;border:none;background:none;cursor:pointer;line-height:0}
 .lvlcircle img{width:26px;height:26px;object-fit:contain;border-radius:50%;background:var(--panel2)}
 .lvltext{font-size:12.5px;color:var(--text)}
@@ -229,6 +244,11 @@ img[src=""],img[src$="/"]{display:none}
   border-bottom:1px solid var(--border);background:var(--panel2)}
 .calc-table td{padding:7px 10px;border-bottom:1px solid rgba(58,61,66,.5);font-size:13px}
 .calc-table tr:last-child td{border-bottom:none}
+/* 种子预测 / 最优装备筛选的表格统一左对齐 */
+#csOut .calc-table th,#csOut .calc-table td,
+#flOut .calc-table th,#flOut .calc-table td,
+#flOut .calc-table td.num,#csOut .calc-table td.num{text-align:left}
+#flOut .calc-table th:not(:first-child),#csOut .calc-table th:not(:first-child){width:auto}
 .calc-table td.num{text-align:right;font-variant-numeric:tabular-nums}
 .calc-table td.num,.calc-table th:not(:first-child){width:120px}
 .calc-table td.up{color:var(--ok)}
@@ -360,6 +380,8 @@ img[src=""],img[src$="/"]{display:none}
 .rawhead input{background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:5px 8px;font-size:12px}
 .curvebtn{float:right;background:none;border:none;color:var(--muted);cursor:pointer;padding:0 2px;line-height:1}
 .curvebtn:hover{color:var(--accent)}
+.tl-scroll{overflow:auto;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:4px}
+.tl-svg{display:block}
 .curvesvg{width:100%;height:auto;background:var(--panel2);border-radius:8px}
 .curvesvg .grid{stroke:#3a3d42;stroke-width:1}
 .curvesvg .axis{fill:#969ba3;font-size:10px}
@@ -368,6 +390,16 @@ img[src=""],img[src$="/"]{display:none}
 .drinkchip img{width:18px;height:18px;object-fit:contain}
 .drinkchip:hover{border-color:var(--accent);color:var(--text)}
 .drinkchip.on{background:rgba(168,130,255,.22);border-color:var(--accent);color:#fff}
+.brandchip img{width:20px;height:20px;object-fit:contain;border-radius:4px;background:#fff2}
+.gl-seedval{font-size:12.5px;color:var(--text)}
+.gl-edit{margin-left:auto;font-size:11px;opacity:.6}
+.gl-card:hover{border-color:var(--accent)}
+.gd-top{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+.gd-img{width:64px;height:64px;object-fit:contain;background:var(--panel2);border-radius:10px}
+.gd-slots{display:flex;align-items:center;gap:8px}
+.gd-check{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;margin-bottom:6px}
+.gd-check input{accent-color:var(--accent)}
+.gd-hint{font-size:11.5px;color:var(--muted);margin-bottom:4px}
 .fl-gearimg{width:20px;height:20px;object-fit:contain;background:var(--panel2);border-radius:4px;vertical-align:middle}
 .fl-gearimg.ph{display:inline-flex;align-items:center;justify-content:center;color:var(--muted);font-size:10px}
 .fl-name{display:flex;align-items:center;gap:6px}
@@ -383,6 +415,10 @@ img[src=""],img[src$="/"]{display:none}
 .gsearch input{width:100%;background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:7px;padding:6px 9px;font:inherit;font-size:13px}
 .gsearch-list{display:none;position:absolute;z-index:50;top:100%;left:0;right:0;max-height:300px;overflow:auto;
   background:var(--panel);border:1px solid var(--border);border-radius:8px;margin-top:4px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.gsearch-item{align-items:center}
+.gs-ico{width:22px;height:22px;object-fit:contain;flex:0 0 auto;background:var(--panel2);border-radius:4px}
+.gs-ico.ph{display:inline-flex;align-items:center;justify-content:center;color:var(--muted);font-size:10px}
+.gs-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gsearch-item{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;cursor:pointer;font-size:12.5px}
 .gsearch-item:hover{background:var(--panel2)}
 .gsearch:focus-within .gsearch-list{display:block}
@@ -480,6 +516,8 @@ img[src=""],img[src$="/"]{display:none}
         <div class="frow">
           <div class="grp" id="doneSlotFilter"><label>部位</label></div>
           <div class="grp grow" id="doneSkillFilter"><label>技能</label></div>
+          <input type="text" id="doneSearch" placeholder="搜索装备名…" style="width:180px">
+          <button class="ghost" id="doneSearchClear">清空</button>
         </div>
       </div>
       <div class="bar">
@@ -502,13 +540,30 @@ img[src=""],img[src$="/"]{display:none}
           <input type="file" id="gearFileLib" accept=".json,application/json" hidden>
         </div>
         <div class="frow"><div class="grp grow" id="glSkillFilter"><label>技能</label></div></div>
-        <div class="frow"><span class="hint">导入后的装备会累积保存，之后再次导入只增补新装备，不会覆盖已有记录。种子在「种子预测」页填写。</span></div>
+        <div class="frow"><div class="grp grow" id="glBrandFilter"><label>品牌</label></div></div>
       </div>
       <div class="grid" id="glGrid"></div>
     </section>
 
     <section class="view" id="view-settings">
       <h2>设置</h2>
+      <div class="block">
+        <h3>对局经验</h3>
+        <div class="bar">
+          <label>每局约</label>
+          <input type="number" id="expPerMatch" min="100" max="10000" step="50" value="1000" style="width:110px">
+          <label>经验</label>
+        </div>
+      </div>
+      <div class="block">
+        <h3>主题 / Theme</h3>
+        <div class="bar">
+          <select id="themeSelect" style="min-width:150px">
+            <option value="dark">深色 / Dark</option>
+            <option value="light">亮色 / Light</option>
+          </select>
+        </div>
+      </div>
       <div class="block">
         <h3>语言 / Language</h3>
         <div class="bar">
@@ -520,13 +575,27 @@ img[src=""],img[src$="/"]{display:none}
         </div>
       </div>
       <div class="block">
-        <h3>装备数据</h3>
+        <h3>数据备份</h3>
         <div class="bar">
-          <button id="btnExport">导出 JSON</button>
-          <button id="btnImport">导入 JSON</button>
-          <button class="danger" id="btnReset">恢复初始数据</button>
+          <button id="btnExport">导出全部数据</button>
+          <button id="btnImport">导入全部数据</button>
           <input type="file" id="importFile" accept=".json,application/json" hidden>
-          <span class="hint">导出的是待完成装备的全部记录，可用于备份和迁移。</span>
+        </div>
+      </div>
+      <div class="block">
+        <h3>SeedKey（自动计算新装备种子）</h3>
+        <div class="bar col">
+          <div class="frow">
+            <label>UserKey</label>
+            <input type="text" id="skKey" placeholder="nxapi 导出里的 key" style="flex:1;min-width:220px;font-family:monospace">
+            <label>H</label>
+            <input type="text" id="skH" placeholder="哈希" style="width:130px;font-family:monospace">
+            <button class="primary" id="skApply">计算并填充</button>
+          </div>
+          <div class="frow">
+            <span class="hint">种子 = murmur3(账号ID_部位_装备ID)。已有种子的装备不会被覆盖。已升级过的装备会自动向后推进匹配。</span>
+          </div>
+          <div class="frow"><span id="skMsg" class="hint"></span></div>
         </div>
       </div>
       <div class="block">
@@ -678,7 +747,7 @@ const S = {
   view: (location.hash.replace('#','') || 'gearlib'),
   libSlots:new Set(), libSkills:new Set(), search:'',
   todoTab:'drink', todoLayout:'unified', todoDrinks:new Set(),
-  doneSlots:new Set(), doneSkills:new Set(), circles:[2,2,2,2],
+  doneSlots:new Set(), doneSkills:new Set(), doneSearch:'', circles:[2,2,2,2],
   editing:null,   // {mode:'new'|'edit', gear, targetList}
 };
 if(!['gearlib','library','todo','plan','done'].includes(S.view)) S.view = 'gearlib';
@@ -834,9 +903,16 @@ function todoLayoutBlock(title, items, renderItem){
       ((cols[sl]||[]).length ? (cols[sl]||[]).map(renderItem).join('') : '<div class="emptyhint">—</div>') +
       `</div>`).join('') + `</div></div>`;
 }
+function expPerMatch(){
+  var v = 1000;
+  try { v = parseInt(localStorage.getItem('splat3_exp_per_match') || '1000', 10); } catch (e) {}
+  return (isFinite(v) && v >= 100) ? v : 1000;
+}
 function levelBattles(x){
-  // 0→1 需 2000 经验、1→2 累计 8000、2→3 累计 14000；每把约 1000 经验
-  return ({ 1: 2, 2: 8, 3: 14 })[x] || 0;
+  // 0→1 需 2000 经验、1→2 累计 8000、2→3 累计 14000；按每局经验折算成局数（向上取整）
+  var need = ({ 1: 2000, 2: 8000, 3: 14000 })[x] || 0;
+  if (!need) return 0;
+  return Math.ceil(need / expPerMatch());
 }
 function renderTodoStats(){
   var box = $('#todoStats');
@@ -861,8 +937,7 @@ function renderTodoStats(){
   var grand = 0;
   ['头','身','脚'].forEach(function(k){ grand += bySlot[k].total; });
   var html = '<div class="block"><h3>所需对局估算</h3>' +
-    '<div class="hint" style="margin-bottom:8px">按每局约 1000 经验估算：喝饮料获得技能算 1 局；喝饮料提升等级按 1 级 2 局、2 级 8 局、3 级 14 局；不喝饮料提升等级不计入。点部位展开明细。</div>' +
-    '<div class="todocols">';
+        '<div class="todocols">';
   ['头','身','脚'].forEach(function(k){
     html += '<div class="todocol statscard" data-slot="' + k + '" style="cursor:pointer">' +
       '<div class="todocolhead">' + k + '</div>' +
@@ -1091,6 +1166,7 @@ function circlePass(g, st){
 function doneFiltered(){
   return DONE.filter(g => {
     if(S.doneSlots.size && !S.doneSlots.has(g.slot)) return false;
+    if(S.doneSearch && String(g.name||'').indexOf(S.doneSearch) < 0) return false;
     if(S.doneSkills.size){
       const ids = new Set([g.main, ...(g.subs||[])]);
       if(![...S.doneSkills].some(id => ids.has(id))) return false;
@@ -1098,6 +1174,15 @@ function doneFiltered(){
     return circlePass(g, S.circles);
   });
 }
+$('#doneSearch').addEventListener('input', e => {
+  S.doneSearch = e.target.value.trim();
+  renderDone();
+});
+$('#doneSearchClear').onclick = () => {
+  S.doneSearch = '';
+  $('#doneSearch').value = '';
+  renderDone();
+};
 function renderDone(){
   const dc = $('#doneCount');
   if(dc) dc.textContent = `共 ${DONE.length} 件`;
@@ -1645,7 +1730,7 @@ $('#btnSave').onclick = () => {
 /* ---------------- 本地保存 ---------------- */
 const STORE_KEY = 'splat3_gear_store_v1';
 /* 数据源（data.js）更新后改这个值，旧存档会自动让位给新数据并备份 */
-const DATA_VER = '2026-12-02-a';
+const DATA_VER = '2026-12-02-b';
 
 function rekey(){
   GEARS.forEach((g,i) => {
@@ -1686,12 +1771,21 @@ function loadStore(){
   return false;
 }
 
+/* 全站数据备份：把本机所有 splat3_* 键整体导出/导入 */
+function collectAllData(){
+  const data = {};
+  for(let i = 0; i < localStorage.length; i++){
+    const k = localStorage.key(i);
+    if(k && k.indexOf('splat3_') === 0) data[k] = localStorage.getItem(k);
+  }
+  return { v:1, app:'SplatoonGearBulidHelper', savedAt:new Date().toISOString(), data };
+}
 $('#btnExport').onclick = () => {
-  const blob = new Blob([JSON.stringify({v:1, savedAt:new Date().toISOString(), gears:GEARS, dones:DONE}, null, 1)],
-                        {type:'application/json'});
+  const payload = collectAllData();
+  const blob = new Blob([JSON.stringify(payload, null, 1)], {type:'application/json'});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'gear-data-' + new Date().toISOString().slice(0,10) + '.json';
+  a.download = 'splat3-helper-backup-' + new Date().toISOString().slice(0,10) + '.json';
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -1705,24 +1799,26 @@ $('#importFile').onchange = e => {
   r.onload = () => {
     try{
       const d = JSON.parse(r.result);
-      if(!Array.isArray(d.gears) || !Array.isArray(d.dones)) throw new Error('文件格式不对');
-      GEARS = d.gears;
-      DONE = d.dones;
-      rekey();
-      saveStore();
-      render();
-      alert('导入成功：' + GEARS.length + ' 件待做，' + DONE.length + ' 件已完成');
+      if(!d || typeof d !== 'object' || !d.data || typeof d.data !== 'object'){
+        throw new Error('不是本工具导出的备份文件');
+      }
+      const keys = Object.keys(d.data).filter(k => k.indexOf('splat3_') === 0);
+      if(!keys.length) throw new Error('备份里没有可导入的数据');
+      if(!confirm('将覆盖本机现有的 ' + keys.length + ' 项数据（装备库、待做清单、SeedKey、设置等），继续？')) {
+        e.target.value = '';
+        return;
+      }
+      keys.forEach(k => {
+        try { localStorage.setItem(k, d.data[k]); } catch(_) {}
+      });
+      alert('导入成功，正在刷新…');
+      location.reload();
     }catch(err){
       alert('导入失败：' + err.message);
     }
     e.target.value = '';
   };
   r.readAsText(f, 'utf-8');
-};
-$('#btnReset').onclick = () => {
-  if(!confirm('恢复成初始数据？当前所有修改会丢失。')) return;
-  localStorage.removeItem(STORE_KEY);
-  location.reload();
 };
 
 /* ---------------- 启动 ---------------- */
@@ -1741,6 +1837,8 @@ if(location.hash === '#add') setTimeout(openPicker, 150);
 <script src="personal/baked-seed-db.js" onerror="window.__noBakedSeed=1"></script>
 <script src="data/gear-data.js?v=4"></script>
 <script>try{window.GEAR_DATA&&GEAR_DATA.ensureBaked();}catch(e){}</script>
+<script src="personal/seedkey.js" onerror="window.__noSeedKey=1"></script>
+<script src="data/seedkey.js"></script>
 <script src="data/calc.js?v=4"></script>
 <script src="data/settings.js?v=4"></script>
 <script src="data/gearlib.js?v=4"></script>

@@ -6,7 +6,7 @@
   if (!G || !D) return;
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
-  var state = { slots: new Set(), skills: new Set(), q: '' };
+  var state = { slots: new Set(), skills: new Set(), brands: new Set(), q: '' };
   var SLOTS = [['all', '全部'], ['head', '头部'], ['clothes', '身体'], ['shoes', '鞋子']];
 
   // 装备图片：data.js 的 GEAR_INDEX 里按 部位+名称 索引
@@ -47,6 +47,7 @@
         var hit = ids.some(function (id) { return state.skills.has(id); });
         if (!hit) return false;
       }
+      if (state.brands.size && !state.brands.has(g.brand)) return false;
       return true;
     });
   }
@@ -60,6 +61,7 @@
     if (cnt) cnt.textContent = c.total ? ('共 ' + c.total + ' 件（头 ' + c.head + ' / 身 ' + c.clothes + ' / 脚 ' + c.shoes + '）') : '还没有数据';
     renderSlotChips();
     renderSkillChips();
+    renderBrandChips();
 
     var arr = filtered();
     if (!arr.length) {
@@ -73,7 +75,7 @@
       var known = (g.subs || []).filter(Boolean).length;
       var allUnknown = known === 0;
       var subsHtml = (g.subs || []).map(function (s) { return skillCir(s); }).join('');
-      return '<div class="card gl-card">' +
+      return '<div class="card gl-card" data-key="' + esc(g.slot + ':' + g.name) + '">' +
         '<div class="gl-head">' +
         (imgFile
           ? '<img class="gl-gearimg" src="assets/gear/' + encodeURIComponent(imgFile) + '" alt="">'
@@ -85,23 +87,129 @@
         '</div></div></div>' +
         '<div class="gl-slots">' + skillCir(g.main, true) + subsHtml + '</div>' +
         '<div class="gl-foot">' +
-        '<label class="hint">种子</label>' +
-        '<input type="text" class="glSeed mono" data-key="' + esc(g.slot + ':' + g.name) + '" ' +
-        'value="' + (g.seed != null ? '0x' + g.seed.toString(16) : '') + '" placeholder="0x…" style="width:110px">' +
-        (allUnknown && g.seed == null ? '<span class="hint">无副技能，无法反推</span>' : '') +
+        '<span class="hint">种子</span>' +
+        '<span class="gl-seedval mono">' + (g.seed != null ? '0x' + g.seed.toString(16) : '未设置') + '</span>' +
+        '<span class="hint gl-edit">点击编辑</span>' +
         '</div></div>';
     }).join('');
 
-    $$('input.glSeed').forEach(function (el) {
-      el.addEventListener('change', function () {
-        var db2 = D.load();
-        var g = db2.gear[el.dataset.key];
-        if (!g) return;
-        var v = String(el.value || '').trim();
-        var n = v ? (/^0x/i.test(v) ? parseInt(v, 16) : parseInt(v, 10)) : null;
-        g.seed = (n == null || isNaN(n)) ? null : (n >>> 0);
-        D.save(db2);
-      });
+    try {
+      var _sq = new URLSearchParams(location.search);
+      if (_sq.get('sim') === 'gd') {
+        var first = document.querySelector('.gl-card');
+        if (first) setTimeout(function () { openGearDialog(first.dataset.key); }, 400);
+      }
+    } catch (e) {}
+    $$('.gl-card').forEach(function (card) {
+      var key = card.dataset.key;
+      card.style.cursor = 'pointer';
+      card.addEventListener('click', function () { openGearDialog(key); });
+    });
+  }
+
+  function openGearDialog(key) {
+    var db = D.load();
+    var g = db.gear[key];
+    if (!g) return;
+    var old = document.getElementById('gearDialog');
+    if (old) old.remove();
+
+    var imgFile = GEAR_IMG[g.slot + ':' + g.name];
+    var known = (g.subs || []).filter(Boolean).length;
+    var isNew = known === 0;
+    var sk = null;
+    try { sk = JSON.parse(localStorage.getItem('splat3_seedkey') || 'null'); } catch (e) {}
+
+    var overlay = document.createElement('div');
+    overlay.className = 'rawmodal';
+    overlay.id = 'gearDialog';
+    overlay.innerHTML =
+      '<div class="rawbox" style="width:min(520px,94vw)">' +
+        '<div class="rawhead"><b>' + esc(g.name) + '</b>' +
+        '<span>' + esc(slotCn(g.slot)) + ' · ' + esc(brandName(g.brand, g.brandName)) + '</span>' +
+        '<button class="ghost" id="gdClose">关闭</button></div>' +
+        '<div style="padding:16px">' +
+          '<div class="gd-top">' +
+            (imgFile ? '<img class="gd-img" src="assets/gear/' + encodeURIComponent(imgFile) + '">' : '') +
+            '<div class="gd-slots">' + skillCir(g.main, true) +
+              (g.subs || []).map(function (x) { return skillCir(x); }).join('') + '</div>' +
+          '</div>' +
+          (g.seed == null
+            ? '<label class="gd-check"><input type="checkbox" id="gdNew"' + (isNew ? ' checked' : '') + '>' +
+              '<span>新装备（从未升级）</span></label>' +
+              '<div class="gd-hint" id="gdHint">勾选后会按 SeedKey 自动计算初始种子；取消勾选可手动填写。</div>'
+            : '<div class="gd-hint" id="gdHint">这件装备已经记录了种子。如果是升级过的装备，直接改下面的数值即可。</div>') +
+          '<div class="frow" style="margin-top:12px"><label>种子</label>' +
+            '<input type="text" id="gdSeed" class="mono" style="flex:1" placeholder="0x00000000" value="' +
+              (g.seed != null ? '0x' + g.seed.toString(16) : '') + '">' +
+            '<button class="ghost" id="gdCalc">用 SeedKey 计算</button></div>' +
+        '</div>' +
+        '<div style="padding:0 16px 16px;display:flex;gap:8px">' +
+          '<button class="primary" id="gdSave">保存</button>' +
+          '<button class="ghost" id="gdCancel">取消</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(overlay);
+
+    function parseSeed(v) {
+      v = String(v || '').trim();
+      if (!v) return null;
+      var n = /^0x/i.test(v) ? parseInt(v, 16) : parseInt(v, 10);
+      return isNaN(n) ? null : (n >>> 0);
+    }
+    function calcSeed() {
+      if (!window.SEEDKEY) { alert('seedkey 模块未加载'); return; }
+      if (!sk || !sk.key || !sk.h) { alert('还没有设置 SeedKey，请到「设置 → SeedKey」填写一次'); return; }
+      if (!g.gearId) { alert('这件装备缺少 gearId，无法计算'); return; }
+      var id = SEEDKEY.decode(sk.key, sk.h);
+      if (!id) { alert('SeedKey 校验失败'); return; }
+      var s0 = SEEDKEY.derive(id, g.slot, g.gearId);
+      document.getElementById('gdSeed').value = '0x' + s0.toString(16);
+    }
+
+    var newBox = document.getElementById('gdNew');
+    if (newBox) newBox.addEventListener('change', function () {
+      var on = this.checked;
+      document.getElementById('gdHint').textContent = on
+        ? '勾选状态下会按 SeedKey 自动计算初始种子。'
+        : '这件装备已有副技能，种子是升级后的当前值，需要手动填写。';
+      if (on) calcSeed();
+    });
+    document.getElementById('gdCalc').addEventListener('click', calcSeed);
+    document.getElementById('gdClose').addEventListener('click', function () { overlay.remove(); });
+    document.getElementById('gdCancel').addEventListener('click', function () { overlay.remove(); });
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) overlay.remove(); });
+    document.getElementById('gdSave').addEventListener('click', function () {
+      var db2 = D.load();
+      var g2 = db2.gear[key];
+      if (!g2) return;
+      g2.seed = parseSeed(document.getElementById('gdSeed').value);
+      D.save(db2);
+      overlay.remove();
+      render();
+      if (window.GEAR_DATA) { /* 保持其他模块数据同步 */ }
+    });
+
+    // 新装备且没有种子时自动算一次
+    if (isNew && g.seed == null && sk) calcSeed();
+    try {
+      if (new URLSearchParams(location.search).get('sim') === 'gd') {
+        var box = document.getElementById('gdNew');
+        window.__gdHasCheckbox = !!box;
+      }
+    } catch (e) {}
+  }
+
+  function renderBrandChips() {
+    var el = $('#glBrandFilter');
+    if (!el) return;
+    el.querySelectorAll('.chip').forEach(function (c) { c.remove(); });
+    Object.keys(G.brands).forEach(function (id) {
+      if (id === 'None' || G.brands[id].name === 'None') return;
+      var on = state.brands.has(id);
+      el.insertAdjacentHTML('beforeend',
+        '<div class="chip brandchip' + (on ? ' on' : '') + '" data-glbrand="' + id + '" title="' + esc(G.brands[id].name) + '">' +
+        '<img src="assets/brand/' + encodeURIComponent(id) + '.png">' + esc(G.brands[id].name) + '</div>');
     });
   }
 
@@ -109,7 +217,12 @@
     var el = $('#glSkillFilter');
     if (!el) return;
     el.querySelectorAll('.chip').forEach(function (c) { c.remove(); });
-    Object.keys(G.skills).forEach(function (id) {
+    /* 顺序与「待完成装备」的技能筛选保持一致（走 index.html 里的 SKILLS 顺序） */
+    var order = (typeof SKILLS !== 'undefined' && SKILLS.length)
+      ? SKILLS.map(function (x) { return x[0]; })
+      : Object.keys(G.skills);
+    var ids = order.filter(function (id) { return !!G.skills[id]; });
+    ids.forEach(function (id) {
       var on = state.skills.has(id);
       el.insertAdjacentHTML('beforeend',
         '<div class="chip ' + (on ? 'on' : '') + '" data-glskill="' + id + '" title="' + esc(G.skills[id].name) + '">' +
@@ -164,7 +277,7 @@
     if (search) search.addEventListener('input', function () { state.q = search.value.trim(); render(); });
     var clr = $('#btnGlClear');
     if (clr) clr.addEventListener('click', function () {
-      state.slots.clear(); state.skills.clear(); state.q = '';
+      state.slots.clear(); state.skills.clear(); state.brands.clear(); state.q = '';
       if (search) search.value = '';
       render();
     });
@@ -173,6 +286,13 @@
       if (chip) {
         var v = chip.dataset.glslot;
         state.slots.has(v) ? state.slots.delete(v) : state.slots.add(v);
+        render();
+        return;
+      }
+      var brandChip = e.target.closest && e.target.closest('[data-glbrand]');
+      if (brandChip) {
+        var bid = brandChip.dataset.glbrand;
+        state.brands.has(bid) ? state.brands.delete(bid) : state.brands.add(bid);
         render();
         return;
       }

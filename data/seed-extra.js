@@ -36,91 +36,148 @@
     return out;
   }
 
+  /* 时间线：横向节点塔，每个节点是一颗种子，塔内逐行列出各饮料券会滚出什么。
+     点某一行的「展开」会在右侧追加下一层节点（gear seed checker 那种树的简化版）。 */
+  var TL_STATE = { path: [] };
+
+  function tlDrinks(st) {
+    var list = (st.drinks && st.drinks.length) ? st.drinks.slice(0, 6) : (st.drink ? [st.drink] : []);
+    return [null].concat(list);
+  }
+
+  function tlRoll(seed, brandId, drink) {
+    return C.nextRoll(seed, brandId, drink);
+  }
+
+  /* 时间线：种子是一条线性序列 s0 → s1 → s2 …
+     不喝饮料：走一步（s_i → s_i+1）
+     喝饮料：跳一步（s_i → s_i+2）
+     所以所有路线最终都落在同一条序列上，不会分叉成树。 */
+  /* 时间线：种子序列是一条直线，14 种饮料券各对应一次「跳过一格」。
+     不喝 = 蓝色实线，连到下一个矩形左侧的连接点；
+     喝 = 14 条红色细线，从矩形内部出发、被矩形遮挡，收束到再下一个矩形的连接点。 */
   function renderTimeline(container, st) {
     if (!st || st.seed == null || !st.brandId) {
       container.innerHTML = '<div class="hint">先填种子和装备。</div>';
       return;
     }
-    var depth = 2;
-    var levels = [[{ seed: st.seed, skill: null, label: '起始' }]];
-    for (var d = 0; d < depth; d++) {
-      var prev = levels[levels.length - 1];
-      var next = [];
-      prev.forEach(function (node) {
-        childrenOf(node.seed, st.brandId, st.drinks || st.drink).forEach(function (c) {
-          next.push(c);
-        });
-      });
-      levels.push(next);
+    var drinks = (C.G && C.G.wheel) ? C.G.wheel.slice() : [];
+    /* 展示的步数跟随「技能槽数量」设置 */
+    var N = Math.max(1, Math.min(20, Number(st.slots) || 10));
+    var seeds = [st.seed >>> 0];
+    for (var i = 1; i <= N + 2; i++) seeds.push(C.advance(seeds[i - 1]));
+
+    function rollAt(seed, drink) {
+      return C.nextRoll(seed, st.brandId, drink);
     }
 
-    var colW = 230, rowH = 46, padX = 24, padY = 20;
-    var maxRows = Math.max.apply(null, levels.map(function (l) { return l.length; }));
-    var W = padX * 2 + colW * levels.length;
-    var H = padY * 2 + maxRows * rowH;
+    var nodeW = 208, gapX = 74, headH = 30, rowH = 22;
+    var rows = 1 + drinks.length;
+    var colH = headH + rows * rowH + 10;
+    var top = 22;
+    var W = 40 + (N + 1) * (nodeW + gapX);
+    var H = top * 2 + colH;
 
-    function nodeXY(ci, ri, total) {
-      var x = padX + ci * colW;
-      var y = padY + (H - padY * 2) / 2 - (total * rowH) / 2 + ri * rowH + rowH / 2;
-      return { x: x, y: y };
+    function nodeX(k) { return 40 + k * (nodeW + gapX); }
+    function connY() { return top + headH / 2; }              // 连接点 = 标题行中线
+    function noDrinkY() { return top + headH + rowH / 2; }
+    function drinkY(j) { return top + headH + (j + 1) * rowH + rowH / 2; }
+
+    var lines = '', boxes = '';
+
+    // 先画线（会被后面的矩形盖住）
+    for (var k = 0; k <= N; k++) {
+      var x1 = nodeX(k);
+      // 不喝：连到下一个矩形的连接点
+      if (k + 1 <= N) {
+        var cx = nodeX(k + 1);
+        lines += '<path d="M' + (x1 + nodeW) + ' ' + noDrinkY() +
+          ' C' + (x1 + nodeW + 34) + ' ' + noDrinkY() + ' ' + (cx - 34) + ' ' + connY() + ' ' + cx + ' ' + connY() +
+          '" fill="none" stroke="#6f9bff" stroke-width="1.8"/>';
+      }
+      // 喝：每行的目标节点由命中结果决定 —— 命中走 1 步，未命中走 2 步
+      for (var j = 0; j < drinks.length; j++) {
+        var rj = rollAt(seeds[k], drinks[j]);
+        var step = rj.viaDrink ? 1 : 2;
+        var tgt = k + step;
+        if (tgt > N) continue;
+        var sy = drinkY(j);
+        var tx = nodeX(tgt);
+        lines += '<path d="M' + (x1 + 26) + ' ' + sy +
+          ' C' + (x1 + nodeW + 90 * step) + ' ' + sy + ' ' + (tx - 60) + ' ' + connY() + ' ' + tx + ' ' + connY() +
+          '" fill="none" stroke="#e06767" stroke-width="' + (rj.viaDrink ? 1.4 : 0.85) +
+          '" opacity="' + (rj.viaDrink ? 0.75 : 0.4) + '"/>';
+      }
     }
 
-    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="timeline-svg">';
-    // 先算坐标
-    var pos = levels.map(function (l, ci) { return l.map(function (n, ri) { return nodeXY(ci, ri, l.length); }); });
-    // 连线
-    for (var ci = 0; ci < levels.length - 1; ci++) {
-      levels[ci].forEach(function (node, ri) {
-        var a = pos[ci][ri];
-        // 该节点的孩子区间：上一层每个节点扩展出 k 个
-        var k = childrenOf(node.seed, st.brandId, st.drinks || st.drink).length;
-        for (var j = 0; j < k; j++) {
-          var idx = ri * k + j;
-          if (!pos[ci + 1][idx]) continue;
-          var b = pos[ci + 1][idx];
-          var cls = levels[ci + 1][idx].kind === 'drink' ? 'edge drink' : 'edge';
-          var mx = (a.x + 130 + b.x) / 2;
-          svg += '<path class="' + cls + '" d="M' + (a.x + 128) + ',' + a.y +
-            ' C' + mx + ',' + a.y + ' ' + mx + ',' + b.y + ' ' + b.x + ',' + b.y + '"/>';
-        }
+    // 再画矩形（不透明，遮住穿过的线）
+    for (var m = 0; m <= N; m++) {
+      var x = nodeX(m);
+      boxes += '<rect x="' + x + '" y="' + top + '" width="' + nodeW + '" height="' + colH +
+        '" rx="10" fill="var(--panel)" stroke="' + (m === 0 ? 'var(--accent)' : 'var(--border)') + '"/>';
+      // 连接点
+      boxes += '<circle cx="' + x + '" cy="' + connY() + '" r="3.4" fill="' + (m === 0 ? 'var(--accent)' : '#6f9bff') + '"/>';
+      boxes += '<text x="' + (x + 12) + '" y="' + (top + 19) + '" fill="var(--muted)" font-size="10.5">' +
+        (m === 0 ? '起始 ' : '第 ' + m + ' 步 ') + '0x' + (seeds[m] >>> 0).toString(16) + '</text>';
+
+      // 不喝
+      var noD = rollAt(seeds[m], null);
+      var y0 = top + headH;
+      boxes += '<rect x="' + (x + 8) + '" y="' + (y0 + 1) + '" width="' + (nodeW - 16) + '" height="' + (rowH - 3) +
+        '" rx="5" fill="rgba(111,155,255,.12)"/>';
+      boxes += '<text x="' + (x + 14) + '" y="' + (y0 + 15) + '" fill="var(--muted)" font-size="10">不喝</text>';
+      boxes += '<image x="' + (x + 50) + '" y="' + (y0 + 3) + '" width="13" height="13" href="./assets/skill-icons/' +
+        encodeURIComponent(noD.skill || 'Unknown') + '.png"/>';
+      boxes += '<text x="' + (x + 67) + '" y="' + (y0 + 15) + '" fill="var(--text)" font-size="10.5">' +
+        esc(skillShort(noD.skill)) + '</text>';
+
+      // 14 种饮料
+      drinks.forEach(function (dr, j) {
+        var y = top + headH + (j + 1) * rowH;
+        var g = rollAt(seeds[m], dr);
+        boxes += '<rect x="' + (x + 8) + '" y="' + (y + 1) + '" width="' + (nodeW - 16) + '" height="' + (rowH - 3) +
+          '" rx="5" fill="rgba(224,103,103,.10)"/>';
+        boxes += '<image x="' + (x + 13) + '" y="' + (y + 3) + '" width="14" height="14" href="' +
+          BASE_SHIM() + 'skill-icons/' + encodeURIComponent(dr) + '.png"/>';
+        boxes += '<text x="' + (x + 32) + '" y="' + (y + 15) + '" fill="var(--muted)" font-size="10">' +
+          esc(skillShort(dr)) + '券</text>';
+        boxes += '<image x="' + (x + 96) + '" y="' + (y + 3) + '" width="13" height="13" href="./assets/skill-icons/' +
+          encodeURIComponent(g.skill || 'Unknown') + '.png"/>';
+        boxes += '<text x="' + (x + 113) + '" y="' + (y + 15) + '" fill="' + (g.viaDrink ? '#e06767' : 'var(--text)') +
+          '" font-size="10.5">' + esc(skillShort(g.skill)) + '</text>';
       });
     }
-    // 节点
-    levels.forEach(function (l, ci) {
-      l.forEach(function (n, ri) {
-        var p = pos[ci][ri];
-        var label = n.label;
-        if (n.kind === 'level') label = '升级';
-        if (n.kind === 'drink') label = n.viaDrink ? '饮料命中' : '饮料未中';
-        svg += '<g class="tnode' + (n.kind === 'drink' ? ' drink' : '') + '">' +
-          '<rect x="' + p.x + '" y="' + (p.y - 13) + '" width="128" height="26" rx="6"/>' +
-          '<text x="' + (p.x + 8) + '" y="' + (p.y + 4) + '">' + esc(hex(n.seed)) + '</text>' +
-          (n.skill ? '<foreignObject x="' + (p.x + 76) + '" y="' + (p.y - 11) + '" width="22" height="22">' +
-            '<div xmlns="http://www.w3.org/1999/xhtml">' + skillIcon(n.skill, 20) + '</div></foreignObject>' : '') +
-          '<text class="tlabel" x="' + (p.x + 4) + '" y="' + (p.y - 17) + '">' + esc(label) + '</text>' +
-          '</g>';
-      });
-    });
-    svg += '</svg>';
 
-    container.innerHTML = '<div class="calc-note">时间线：每个节点是一次操作后的种子。蓝线 = 升级，红线 = 用饮料券。</div>' + svg +
-      '<div class="calc-note">展开 ' + depth + ' 层；选了饮料券时每个节点会分叉成「升级」和「饮料」两条路。</div>';
+    container.innerHTML =
+      
+      '<div class="tl-scroll"><svg viewBox="0 0 ' + W + ' ' + H + '" class="tl-svg" style="width:' + W + 'px;height:' + H + 'px">' +
+      lines + boxes + '</svg></div>';
   }
 
-  /* ---------- 路线规划 ---------- */
+  function BASE_SHIM() { return './assets/'; }
+
+  function skillShort(id) {
+    if (!id) return '—';
+    var s = (window.GAME_DATA && GAME_DATA.skills && GAME_DATA.skills[id]) || null;
+    return s ? (s.short || s.name || id) : id;
+  }
+
   function findRoute(st, target, allowChunks, gear) {
     var brandId = st.brandId;
     var drink = st.drink;
     var maxScan = 40;
     var results = [];
     var curSubs = (gear && gear.subs) || [];
+    var baseSeed = st.seed >>> 0;
     for (var start = 0; start <= maxScan; start++) {
-      var seq = C.rollSequence(st.seed, brandId, drink, start + target.length);
+      /* 「更新 start 次」= 不喝推进 start 步，之后才连续执行操作 */
+      if (start > 0) baseSeed = C.advance(baseSeed);
+      var seq = C.rollSequence(baseSeed, brandId, drink, target.length);
       var ok = true, hits = 0, chunks = 0;
       var steps = [];
       for (var i = 0; i < target.length; i++) {
         if (!target[i]) continue;
-        var got = seq[start + i];
+        var got = seq[i];
         if (got.skill === target[i]) {
           hits++;
           steps.push({ t: got.viaDrink ? 'drink' : 'no_drink', skill: got.skill, viaDrink: got.viaDrink });
@@ -137,7 +194,7 @@
       if (allowChunks && hits < 1) continue;
       results.push({
         advance: start,
-        seedAfter: seq[start - 1] ? seq[start - 1].seed : st.seed,
+        seedAfter: baseSeed,
         steps: steps,
         chunks: chunks,
         hits: hits
@@ -199,21 +256,35 @@
       }
       $('#plOut').innerHTML = '<div class="calc-note">可用路线（共 ' + routes.length + ' 条）：</div>' +
         routes.map(function (r, i) {
-          var steps = r.steps.map(function (s, j) {
-            var action = s.t === 'chunk' ? '碎片获得'
-              : s.t === 'chunk_replace' ? ('碎片替代 ' + skillName(s.replace))
-              : (s.viaDrink ? '升级获得（饮料命中）' : '升级获得');
-            return '<div class="calc-note">' + (j + 2) + '. ' + action + ' ' +
-              skillIcon(s.skill, 20) + ' ' + esc(skillName(s.skill)) + '</div>';
-          }).join('');
+          var n = 1;
+          var lines = [];
+          if (r.advance > 0) {
+            lines.push(n + '. 更新 ' + r.advance + ' 次种子，从 <span class="mono">' + hex(r.seedAfter) +
+              '</span> 开始（确保此时没有附加技能）');
+          } else {
+            lines.push(n + '. 从当前种子 <span class="mono">' + hex(r.seedAfter) +
+              '</span> 直接开始（确保此时没有附加技能）');
+          }
+          n++;
+          r.steps.forEach(function (s) {
+            var text;
+            if (s.t === 'chunk') {
+              text = '使用' + skillIcon(s.skill, 18) + '碎片 获得' + skillIcon(s.skill, 18) + '技能';
+            } else if (s.t === 'chunk_replace') {
+              text = '使用' + skillIcon(s.skill, 18) + '碎片 替代' + skillIcon(s.replace, 18) + '技能';
+            } else if (s.t === 'drink' || s.viaDrink) {
+              text = '使用' + skillIcon(st.drink || '', 18) + '饮料券 获得' + skillIcon(s.skill, 18) + '技能';
+            } else {
+              text = '不使用饮料券 获得' + skillIcon(s.skill, 18) + '技能';
+            }
+            lines.push(n + '. ' + text);
+            n++;
+          });
+          var body = lines.map(function (t) { return '<div class="calc-note">' + t + '</div>'; }).join('');
           return '<div class="route">' +
-            '<div class="calc-note"><b>路线 ' + (i + 1) + '</b>：' +
-            (r.advance === 0 ? '从当前种子直接开始' :
-              '更新 ' + r.advance + ' 次种子后从种子 <span class="mono">' + hex(r.seedAfter) + '</span> 开始') +
-            (r.chunks ? '（碎片 ' + r.chunks + ' 个）' : '') +
-            '。请确保装备此时没有附加技能。</div>' +
-            '<div class="calc-note">1. 当前种子 <span class="mono">' + hex(r.seedAfter) + '</span>，起始槽位 ' + r.advance + '</div>' +
-            steps +
+            '<div class="calc-note" style="margin-bottom:6px"><b>路线 ' + (i + 1) + '</b>' +
+            (r.chunks ? ' <span class="calc-rate">碎片</span>' : '') + '</div>' +
+            body +
             '<div style="margin-top:8px"><button class="primary" data-route="' + i + '">编辑并加入待完成</button></div></div>';
         }).join('');
       $$('#plOut button[data-route]').forEach(function (b) {
@@ -236,7 +307,7 @@
   }
 
   var plannerState = null;
-  var plannerChunks = false;
+  var plannerChunks = true;
   window.SEED_TIMELINE = { render: renderTimeline };
   window.SEED_PLANNER = { render: renderPlanner };
 })();
