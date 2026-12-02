@@ -463,6 +463,16 @@ img[src=""],img[src$="/"]{display:none}
     <section class="view" id="view-settings">
       <h2>设置</h2>
       <div class="block">
+        <h3>语言 / Language</h3>
+        <div class="bar">
+          <select id="langSelect" style="min-width:150px">
+            <option value="zh">中文</option>
+            <option value="en">English</option>
+          </select>
+          <span class="hint">默认跟随浏览器语言：中文浏览器用中文，其余用英文。</span>
+        </div>
+      </div>
+      <div class="block">
         <h3>装备数据</h3>
         <div class="bar">
           <button id="btnExport">导出 JSON</button>
@@ -1439,5 +1449,19 @@ if(location.hash === '#add') setTimeout(openPicker, 150);
 <script src="data/settings.js?v=4"></script>
 <script src="data/gearlib.js?v=4"></script>
 <script src="data/seed-extra.js?v=4"></script>
+<script src="data/i18n.js"></script>
+<script>
+(function(){
+  if (!window.I18N) return;
+  I18N.translate();
+  var pending = false;
+  var obs = new MutationObserver(function(){
+    if (pending || I18N.lang === 'zh') return;
+    pending = true;
+    requestAnimationFrame(function(){ pending = false; I18N.translate(); });
+  });
+  obs.observe(document.body, { childList: true, subtree: true });
+})();
+</script>
 </body>
 </html>

@@ -1,0 +1,250 @@
+/* 界面文本双语词典：中文 → 英文。渲染后由 applyLang() 遍历文本节点替换。 */
+(function () {
+  var EN = {
+    /* 导航 */
+    '无': 'None', '任意': 'Any', '件': 'items', '装备库': 'Gear Library', '种子预测': 'Seed Predictor', '待完成装备': 'Pending Gear',
+    '装备制作步骤': 'Crafting Steps', '已完成装备': 'Completed', '配装工具': 'Build Tools',
+    '备忘录': 'Notes', '设置': 'Settings', '配装分析': 'Build Analyzer', '对物伤害': 'Object Damage',
+    '对枪分析': 'Duel Analyzer', '配装对比': 'Compare Builds',
+
+    /* 通用 */
+    '全部': 'All', '头': 'Head', '身': 'Body', '脚': 'Shoes', '头部': 'Headgear', '身体': 'Clothing', '鞋子': 'Shoes',
+    '技能': 'Ability', '部位': 'Slot', '品牌': 'Brand', '武器': 'Weapon', '装备': 'Gear', '种子': 'Seed',
+    '当前种子': 'Current Seed', '起始槽位': 'Start Slot', '技能槽数量': 'Slots', '刷新': 'Refresh',
+    '清空筛选': 'Clear Filters', '搜索装备名…': 'Search gear…', '导入 gear json': 'Import gear JSON',
+    '种子预测': 'Seed Predictor', '饮料券': 'Drink Ticket', '全选': 'All', '清空': 'None',
+    '主省': 'Main Saver', '副省': 'Sub Saver', '回墨': 'Ink Recovery', '走速': 'Run Speed Up',
+    '游速': 'Swim Speed Up', 'SP增': 'Special Charge Up', 'SP减': 'Special Saver',
+    'SP强': 'Special Power Up', '快速复活': 'Quick Respawn', '大跳': 'Quick Super Jump',
+    '副强': 'Sub Power Up', '安全鞋': 'Ink Resistance Up', '防爆': 'Bomb Defense Up DX',
+    '行动强化': 'Action Up', '热力墨汁': 'Thermal Ink', '复活惩罚': 'Respawn Punisher',
+    '最后冲刺': 'Last-Ditch Effort', '最初冲刺': 'Opening Gambit', '追加装备能力增倍': 'Ability Doubler',
+    '死惩': 'Respawn Punisher', '隐跳': 'Stealth Jump', '对象强化': 'Object Shredder',
+    '受身术': 'Drop Roller', '回归': 'Comeback', '复仇': 'Haunt',
+
+    /* 装备库 */
+    '共 754 件': '754 items', '装备库 共 754 件': 'Gear Library · 754 items',
+    '新装备': 'New', '无副技能，无法反推': 'No sub abilities — cannot reverse',
+    '导入后的装备会累积保存，之后再次导入只增补新装备，不会覆盖已有记录。种子在「种子预测」页填写。':
+      'Imported gear accumulates. Re-importing only adds new gear and never overwrites existing records. Fill seeds on the Seed Predictor page.',
+
+    /* 种子预测 */
+    '装备种子预测': 'Seed Prediction', '最优装备筛选': 'Best Gear Filter',
+    '目标技能': 'Target Abilities', '目标技能组合': 'Target Ability Combo',
+    '显示所有结果': 'All Results', '时间线': 'Timeline', '获取特定技能': 'Target Abilities',
+    '显示数量': 'Show', '筛选': 'Filter', '重置条件': 'Reset', '允许使用碎片': 'Allow Chunks',
+    '大圆圈 = 装备自身的主技能（不限则不限制）；三个小圆圈 = 希望刷出来的副技能':
+      'Large circle = the gear\'s own main ability (empty = any); three small circles = sub abilities you want.',
+    '不选 = 全部部位': 'None selected = all slots',
+    '一次「更新种子」算一次操作。只用装备库里已填种子的装备；勾选多张饮料券时，任一饮料能达成的路线都算。':
+      'One "update seed" counts as one operation. Only gear with a known seed is used; with multiple drink tickets, any ticket that works counts.',
+    '已收起，点上面的标签重新显示。': 'Collapsed. Click the tab above to show it again.',
+    '先填当前种子。种子可以手动输入，或在装备库里给这件装备填一次。':
+      'Fill in the current seed first. You can type it here or set it once in the Gear Library.',
+    '这件装备在数据里没有品牌信息。': 'No brand data for this gear in the dataset.',
+    '没有结果': 'No results',
+    '至少选一个主技能或副技能。': 'Pick at least one main or sub ability.',
+    '至少选一个目标技能。': 'Pick at least one target ability.',
+    '装备库里还没有带种子的装备。': 'No gear with seeds in the library yet.',
+    '没有找到符合条件的装备。': 'No gear matched the filters.',
+    '没有找到能在 30 次更新内凑出该组合的装备。': 'No gear can reach that combo within 30 updates.',
+    '40 步内没有匹配的路线。可以放宽目标或换个起点种子。':
+      'No matching route within 40 steps. Loosen the target or change the seed.',
+    '带入预测': 'Load into Predictor', '编辑并加入待完成': 'Edit & Add to Pending',
+    '当前种子': 'Current Seed', '新种子': 'New Seed', '操作': 'Actions',
+    '技能槽': 'Slot', '装备能力': 'Ability', '需更新': 'Updates', '碎片': 'Chunks',
+    '更新种子': 'Upgrade', '保存装备': 'Save to Library',
+    '品牌：': 'Brand: ', '偏好': 'usual',
+
+    /* 时间线 / 路线 */
+    '时间线：每个节点是一次操作后的种子。蓝线 = 升级，红线 = 用饮料券。':
+      'Timeline: each node is the seed after one operation. Blue = upgrade, red = drink ticket.',
+    '升级': 'Upgrade', '不喝': 'No drink', '饮料命中': 'Drink hit', '饮料未中': 'Drink miss',
+    '可用路线（共 ': 'Routes (', '路线 ': 'Route ',
+    '从当前种子直接开始': 'Start with the current seed',
+    '。请确保装备此时没有附加技能。': '. Make sure the gear has no extra abilities at this point.',
+    '查询结果': 'Search',
+    '时间线模块未加载。': 'Timeline module not loaded.',
+    '路线模块未加载。': 'Route module not loaded.',
+
+    /* 配装分析 */
+    '配装1': 'Build 1', '配装2': 'Build 2', '对比': 'Compare',
+    '原始参数': 'Raw Params', '总 AP': 'Total AP', '基础': 'base',
+    '点左侧圆圈选择技能': 'Click a circle to pick an ability',
+    '清空本格': 'Clear', '通用技能': 'Any slot', '仅头部': 'Head only', '仅身体': 'Body only', '仅脚部': 'Shoes only',
+    '未选择': 'None', '战术饮料': 'Tacticooler',
+    '主要武器': 'Main Weapon', '主要武器伤害': 'Main Damage', '次要武器': 'Sub Weapon',
+    '次要武器效果抗性': 'Sub Resistance', '次要武器伤害抗性': 'Sub Damage Resistance',
+    '特殊武器': 'Special', '特殊武器伤害': 'Special Damage', '墨水效率': 'Ink Efficiency',
+    '移动': 'Movement', '其他': 'Other',
+    '射击间隔': 'Fire Interval', '射击乱数（地面）': 'Spread (ground)', '射击乱数（跳跃）': 'Spread (jump)',
+    '墨汁消耗': 'Ink Cost', '使用后回墨间隔': 'Recovery Delay', '蓄满射程': 'Full Charge Range',
+    '蓄满弹速': 'Full Charge Speed', '滚压伤害': 'Roll Damage', '爆炸伤害': 'Blast Damage',
+    '伤害（最大）': 'Damage (max)', '伤害（衰减后）': 'Damage (falloff)', '击杀弹数（100 HP）': 'Shots to kill (100 HP)',
+    '副武器耗墨': 'Sub Ink Cost',
+    '毒雾 减速': 'Poison Mist Slow', '定点侦测器 标记时间': 'Point Sensor Mark', '墨汁陷阱 标记时间': 'Ink Mine Mark',
+    '标线器 标记时间': 'Angle Shooter Mark',
+    '炸弹（直击）': 'Bomb (direct)', '炸弹（溅射）': 'Bomb (splash)', '标线器': 'Angle Shooter',
+    '洒墨墙': 'Splash Wall', '洒墨器': 'Sprinkler',
+    'SP 需求': 'Special Points', '复活后 SP 保留': 'SP Retained on Respawn',
+    '大招伤害（估算）': 'Special Damage (est.)',
+    '主武器耗墨': 'Main Ink Cost', '墨汁回复时间': 'Ink Recovery Time',
+    '走速（单位/帧）': 'Run Speed (units/frame)', '游速（单位/帧）': 'Swim Speed (units/frame)',
+    '游速（持鱼虎）': 'Swim Speed (Rainmaker)', '敌方墨汁中移动': 'Enemy Ink Move Speed',
+    '复活（追击）': 'Respawn (chased)', '复活（被死惩击杀）': 'Respawn (by Respawn Punisher)',
+    '复活（周围）': 'Respawn (nearby)', '超级跳 移动帧': 'Super Jump Move Frames',
+    '超级跳 蓄力帧': 'Super Jump Charge Frames', '敌方墨汁伤害/帧': 'Enemy Ink Damage/Frame',
+    '受身速度保留': 'Drop Roller Speed Retain',
+    '颜色表示配装2 相对配装1 的高低（绿高红低）。':
+      'Colors compare Build 2 against Build 1 (green higher, red lower).',
+    '横轴为 AP（0~57），纵轴为参数值，黄点是当前配装位置。':
+      'X axis is AP (0–57), Y axis is the stat value; the yellow dot marks the current build.',
+    '原始参数 · 同基础武器的 ': 'Raw params · ', ' 个贴牌对比 · 共 ': ' kits compared · ',
+    '筛选参数名…': 'Filter parameter name…',
+    '关闭': 'Close', '参数': 'Parameter', '副武器': 'Sub Weapon', '大招': 'Special',
+    '帧': 'frames', '秒': 's', '次': 'times', '级': 'lv',
+
+    /* 对枪分析 */
+    '选 1~4 把武器组成队伍，曲线是各武器单发伤害随距离的衰减':
+      'Pick 1–4 weapons. Each curve shows per-shot damage falloff over distance.',
+    '指标': 'Metric', '类别': 'Class', '最大伤害': 'Max Damage', '衰减后伤害': 'Falloff Damage',
+    '击杀弹数': 'Shots to Kill', '理论 TTK': 'Theoretical TTK', '平射射程': 'Flat Range',
+    '耗墨': 'Ink Cost', '距离': 'Distance', '距离 z': 'Distance',
+
+    /* 设置 */
+    '语言': 'Language', '中文': 'Chinese', '英文': 'English',
+    '观星数据': 'Seed Database', '导入': 'Import', '导出': 'Export',
+    '清空所有数据': 'Clear all data',
+
+    /* 弹窗 */
+    '编辑并加入待完成': 'Edit & Add to Pending', '加入待完成': 'Add to Pending',
+    '加入待完成装备': 'Add Pending Gear', '目标': 'Target', '备注': 'Note',
+    '操作步骤（类型与待完成装备一致，可改可删）': 'Steps (same types as Pending Gear; editable)',
+    '添加步骤': 'Add step', '没有步骤': 'No steps', '删': 'Del', '类型': 'Type',
+    '技能/参数': 'Ability / value', '附加': 'Extra', '描述': 'Description',
+    '更新种子': 'Update seed', '提升等级到即将升级': 'Level up to',
+    '饮料券获得技能': 'Ability via drink ticket', '碎片获得技能': 'Ability via chunk',
+    '碎片替代技能': 'Replace ability via chunk', '不用饮料券获得技能': 'Ability without drink ticket',
+    '其他': 'Other',
+
+    /* 待完成装备 */
+    '全部位置': 'All slots', '未完成': 'Pending', '已完成': 'Done',
+    '清空全部': 'Clear all', '导出 JSON': 'Export JSON', '导入 JSON': 'Import JSON',
+    '新建装备': 'New gear', '编辑': 'Edit', '删除': 'Delete', '已完成': 'Complete',
+    '步骤': 'Steps', '计划': 'Plan', '主技能': 'Main ability', '副1': 'Sub 1', '副2': 'Sub 2', '副3': 'Sub 3'
+  };
+
+
+  /* 技能 ID → 英文官方名 */
+  var SKILL_EN = {
+    MainInk_Save: 'Ink Saver (Main)',
+    SubInk_Save: 'Ink Saver (Sub)',
+    InkRecovery_Up: 'Ink Recovery Up',
+    HumanMove_Up: 'Run Speed Up',
+    SquidMove_Up: 'Swim Speed Up',
+    SpecialIncrease_Up: 'Special Charge Up',
+    RespawnSpecialGauge_Save: 'Special Saver',
+    SpecialSpec_Up: 'Special Power Up',
+    RespawnTime_Save: 'Quick Respawn',
+    JumpTime_Save: 'Quick Super Jump',
+    SubSpec_Up: 'Sub Power Up',
+    OpInkEffect_Reduction: 'Ink Resistance Up',
+    SubEffect_Reduction: 'Bomb Defense Up DX',
+    Action_Up: 'Action Up',
+    ComeBack: 'Comeback',
+    Exorcist: 'Haunt',
+    EndAllUp: 'Last-Ditch Effort',
+    StartAllUp: 'Opening Gambit',
+    AbilityDoubler: 'Ability Doubler',
+    ExSkillDouble: 'Ability Doubler',
+    RespawnTime_Save_Enemy: 'Respawn Punisher',
+    ObjectEffect_Up: 'Object Shredder',
+    SomersaultLanding: 'Drop Roller',
+    SuperJumpSign_Hide: 'Stealth Jump',
+    ThermalInk: 'Thermal Ink',
+    SquidMoveSpatter_Reduction: 'Ninja Squid',
+    Unknown: 'Unknown'
+  };
+
+  var ZH = {};
+  Object.keys(EN).forEach(function (k) { ZH[k] = k; });
+
+  var LANG = (function () {
+    try {
+      var saved = localStorage.getItem('splat3_lang');
+      if (saved === 'zh' || saved === 'en') return saved;
+    } catch (e) {}
+    var nav = (navigator.language || 'en').toLowerCase();
+    return nav.indexOf('zh') === 0 ? 'zh' : 'en';
+  })();
+
+  function t(zh) {
+    if (LANG === 'zh') return zh;
+    return EN[zh] || zh;
+  }
+
+  function applyLang(lang) {
+    LANG = lang;
+    try { localStorage.setItem('splat3_lang', lang); } catch (e) {}
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    translateTree(document.body);
+  }
+
+  var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1 };
+
+  function translateTree(root) {
+    if (LANG === 'zh' || !root) return;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var nodes = [];
+    var n;
+    while ((n = walker.nextNode())) nodes.push(n);
+    nodes.forEach(function (node) {
+      var parent = node.parentNode;
+      if (!parent || SKIP[parent.nodeName]) return;
+      var raw = node.nodeValue;
+      var trimmed = raw.trim();
+      if (!trimmed) return;
+      var hit = EN[trimmed];
+      if (hit) {
+        node.nodeValue = raw.replace(trimmed, hit);
+        return;
+      }
+      // 形如 "第 3 次升级" 之类的动态串，做关键片段替换
+      if (/[\u4e00-\u9fa5]/.test(trimmed)) {
+        var out = trimmed;
+        Object.keys(EN).forEach(function (k) {
+          if (k.length >= 2 && out.indexOf(k) >= 0) out = out.split(k).join(EN[k]);
+        });
+        if (out !== trimmed) node.nodeValue = raw.replace(trimmed, out);
+      }
+    });
+    // placeholder / title
+    root.querySelectorAll('[placeholder]').forEach(function (el) {
+      var p = el.getAttribute('placeholder');
+      if (EN[p]) el.setAttribute('placeholder', EN[p]);
+    });
+  }
+
+  window.I18N = {
+    get lang() { return LANG; },
+    t: t,
+    skill: function (id) {
+      if (LANG === 'zh') return null;
+      return SKILL_EN[id] || null;
+    },
+    applyLang: applyLang,
+    translate: function () { translateTree(document.body); }
+  };
+  document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en';
+
+  document.addEventListener('DOMContentLoaded', function () {
+    var sel = document.getElementById('langSelect');
+    if (sel) {
+      sel.value = LANG;
+      sel.addEventListener('change', function () {
+        applyLang(sel.value);
+        if (sel.value === 'zh') location.reload();
+      });
+    }
+  });
+})();
