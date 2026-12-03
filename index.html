@@ -786,7 +786,7 @@ DONE.forEach(d => { if(!d.plan) d.plan = {main:d.main, subs:d.subs}; });
 /* ---------------- 状态 ---------------- */
 const S = {
   view: (location.hash.replace('#','') || 'gearlib'),
-  libSlots:new Set(), libSkills:new Set(), search:'', libLayout:'columns',
+  libSlots:new Set(), libSkills:new Set(), search:'', libLayout:'unified',
   todoTab:'drink', todoLayout:'unified', todoDrinks:new Set(),
   doneSlots:new Set(), doneSkills:new Set(), doneSearch:'', doneLayout:'unified', circles:[2,2,2,2],
   editing:null,   // {mode:'new'|'edit', gear, targetList}
@@ -1016,6 +1016,7 @@ function levelBattles(x){
 function renderTodoStats(){
   var box = $('#todoStats');
   if(!box) return;
+  var _en = window.I18N && I18N.lang !== 'zh';
   box.innerHTML = '';
   if(S.todoLayout !== 'columns' || S.todoDrinks.size !== 1) return;
   var bySlot = { '头': { total: 0, items: [] }, '身': { total: 0, items: [] }, '脚': { total: 0, items: [] } };
@@ -1058,6 +1059,7 @@ function renderTodoStats(){
   });
 }
 function showStatsDetail(slot, data){
+  var _en = window.I18N && I18N.lang !== 'zh';
   var old = document.getElementById('statsDetail');
   if(old) old.remove();
   var overlay = document.createElement('div');
@@ -1876,13 +1878,12 @@ function loadStore(){
     const d = JSON.parse(raw);
     if(!Array.isArray(d.gears) || !Array.isArray(d.dones)) return false;
     if(d.ver !== DATA_VER){
-      // 数据源更新过：旧存档不再载入，先另存一份备查
+      // 数据源版本变了：先备份一份原始存档，然后尽量兼容加载（靠 rekey 修正字段）
       try{ localStorage.setItem(STORE_KEY + '_old_' + Date.now(), raw); }catch(e){}
-      console.info('数据源已更新，旧存档已备份，改用新数据');
-      return false;
+      console.info('数据版本 ' + d.ver + ' 与当前 ' + DATA_VER + ' 不同，按兼容模式加载');
     }
-    GEARS = d.gears;
-    DONE = d.dones;
+    GEARS = Array.isArray(d.gears) ? d.gears : [];
+    DONE = Array.isArray(d.dones) ? d.dones : [];
     return true;
   }catch(e){ console.warn('读取失败', e); }
   return false;
@@ -1890,12 +1891,18 @@ function loadStore(){
 
 /* 全站数据备份：把本机所有 splat3_* 键整体导出/导入 */
 function collectAllData(){
+  saveStore();               // 先落盘，确保待做/已完成一定在备份里
   const data = {};
   for(let i = 0; i < localStorage.length; i++){
     const k = localStorage.key(i);
     if(k && k.indexOf('splat3_') === 0) data[k] = localStorage.getItem(k);
   }
-  return { v:1, app:'SplatoonGearBulidHelper', savedAt:new Date().toISOString(), data };
+  // 双保险：即使 localStorage 里没有，也把内存里的清单写进备份
+  return {
+    v:1, app:'SplatoonGearBulidHelper', savedAt:new Date().toISOString(),
+    gears: GEARS, dones: DONE,
+    data
+  };
 }
 $('#btnExport').onclick = () => {
   const payload = collectAllData();
@@ -1928,6 +1935,15 @@ $('#importFile').onchange = e => {
       keys.forEach(k => {
         try { localStorage.setItem(k, d.data[k]); } catch(_) {}
       });
+      /* 备份里若直接带了清单（新版导出格式），一并恢复 */
+      if(Array.isArray(d.gears) && Array.isArray(d.dones)){
+        try{
+          const cur = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+          cur.v = 1; cur.ver = DATA_VER; cur.savedAt = new Date().toISOString();
+          cur.gears = d.gears; cur.dones = d.dones;
+          localStorage.setItem(STORE_KEY, JSON.stringify(cur));
+        }catch(_){}
+      }
       alert('导入成功，正在刷新…');
       location.reload();
     }catch(err){
@@ -1940,8 +1956,8 @@ $('#importFile').onchange = e => {
 
 /* ---------------- 启动 ---------------- */
 rekey();
-loadStore();
-rekey();
+if(!loadStore()){ rekey(); saveStore(); }   // 首次打开就把内置数据存起来，导出时才带得走
+else { rekey(); }
 document.querySelectorAll('.nav').forEach(x => x.classList.toggle('active', x.dataset.view === S.view));
 document.querySelectorAll('.view').forEach(x => x.classList.toggle('active', x.id === 'view-' + S.view));
 loadMemo();

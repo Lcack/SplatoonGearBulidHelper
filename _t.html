@@ -1,0 +1,30 @@
+<!doctype html><meta charset="utf-8">
+<iframe id="f" src="index.html#todo" style="width:1400px;height:700px;border:0"></iframe>
+<pre id="out" style="background:#111;color:#0f0;padding:10px"></pre>
+<script>
+function log(s){ document.getElementById('out').textContent += s + "\n"; }
+function st(d, tag){
+  var on = d.querySelectorAll('#todoDrinkFilter .chip.on');
+  var body = d.querySelector('#todoBody');
+  var stats = d.querySelector('#todoStats');
+  var tabs = Array.prototype.filter.call(d.querySelectorAll('#view-todo .tab'), function(t){return t.classList.contains('on');})
+    .map(function(t){return t.textContent.trim().slice(0,6);}).join('+');
+  log(tag + ' | chipsOn=' + on.length + ' | bodyLen=' + (body?body.innerHTML.length:-1) +
+      ' | statsLen=' + (stats?stats.innerHTML.length:-1) + ' | tabs=' + tabs);
+}
+setTimeout(function(){
+  try{
+    var d = document.getElementById('f').contentWindow.document;
+    st(d, 'init');
+    d.querySelectorAll('#todoDrinkFilter .chip')[1].click();
+    setTimeout(function(){
+      st(d, 'chip');
+      d.querySelector('#view-todo .tab[data-layout="columns"]').click();
+      setTimeout(function(){
+        st(d, 'columns');
+        log('stats: ' + d.querySelector('#todoStats').textContent.slice(0,120));
+      }, 600);
+    }, 500);
+  }catch(e){ log('ERR ' + e.message); }
+}, 4500);
+</script>
