@@ -26,7 +26,10 @@
   }
   function skillCir(id, big) {
     var key = (id && id !== 'Unknown' && G.skills[id]) ? id : 'Unknown';
-    var title = key === 'Unknown' ? '未解锁' : (G.skills[key] ? G.skills[key].name : key);
+    var en = (window.I18N && I18N.lang !== 'zh');
+    var title = key === 'Unknown'
+      ? (en ? 'Not unlocked' : '未解锁')
+      : ((window.I18N && I18N.skill(key)) || (G.skills[key] ? G.skills[key].name : key));
     return '<span class="gl-circle' + (big ? ' big' : '') + '">' +
       '<img src="' + assetUrl('skill', key + '.png') + '" title="' + esc(title) + '"></span>';
   }
@@ -84,15 +87,20 @@
       var known = (g.subs || []).filter(Boolean).length;
       var allUnknown = known === 0;
       var subsHtml = (g.subs || []).map(function (s) { return skillCir(s); }).join('');
+      var en = window.I18N && I18N.lang !== 'zh';
+      var bName = en ? I18N.nBrand(g.brand, brandName(g.brand, g.brandName)) : brandName(g.brand, g.brandName);
       return '<div class="card gl-card" data-key="' + esc(g.slot + ':' + g.name) + '">' +
+        '<span class="brandbadge">' +
+          (g.brand ? '<img src="' + assetUrl('brand', g.brand + '.png') + '" title="' + esc(bName) + '">' : '') +
+          '<span>' + esc(bName) + '</span></span>' +
         '<div class="gl-head">' +
         (imgFile
           ? '<img class="gl-gearimg" src="' + img(imgFile) + '" alt="">'
           : '<span class="gl-gearimg placeholder"></span>') +
         '<div class="gl-title">' +
         '<div class="name">' + esc(window.I18N ? I18N.nGear(g.name) : g.name) + '</div>' +
-        '<div class="sub">' + esc(window.I18N && I18N.lang !== 'zh' ? I18N.nBrand(g.brand, brandName(g.brand, g.brandName)) : brandName(g.brand, g.brandName)) + ' · ' + slotCn(g.slot) +
-        (allUnknown ? ' · <span class="gl-new">新装备</span>' : ' · ' + known + '/3') +
+        '<div class="sub">' + slotCn(g.slot) +
+        (allUnknown ? ' · <span class="gl-new">' + (en ? 'New' : '新装备') + '</span>' : ' · ' + known + '/3') +
         '</div></div></div>' +
         '<div class="gl-slots">' + skillCir(g.main, true) + subsHtml + '</div>' +
         '<div class="gl-foot">' +
@@ -217,7 +225,8 @@
       if (id === 'None' || G.brands[id].name === 'None') return;
       var on = state.brands.has(id);
       el.insertAdjacentHTML('beforeend',
-        '<div class="chip brandchip' + (on ? ' on' : '') + '" data-glbrand="' + id + '" title="' + esc(G.brands[id].name) + '">' +
+        '<div class="chip brandchip' + (on ? ' on' : '') + '" data-glbrand="' + id + '" title="' +
+        esc(window.I18N && I18N.lang !== 'zh' ? I18N.nBrand(id, G.brands[id].name) : G.brands[id].name) + '">' +
         '<img src="' + assetUrl('brand', id + '.png') + '">' + esc(window.I18N && I18N.lang !== 'zh' ? I18N.nBrand(id, G.brands[id].name) : G.brands[id].name) + '</div>');
     });
   }
@@ -234,7 +243,8 @@
     ids.forEach(function (id) {
       var on = state.skills.has(id);
       el.insertAdjacentHTML('beforeend',
-        '<div class="chip ' + (on ? 'on' : '') + '" data-glskill="' + id + '" title="' + esc(G.skills[id].name) + '">' +
+        '<div class="chip ' + (on ? 'on' : '') + '" data-glskill="' + id + '" title="' +
+        esc((window.I18N && I18N.skill(id)) || G.skills[id].name) + '">' +
         '<img src="' + assetUrl('skill', id + '.png') + '">' +
         esc((window.I18N && I18N.skill(id)) || G.skills[id].short || id) + '</div>');
     });

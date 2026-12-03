@@ -17,8 +17,10 @@
   }
   function skillIcon(id, size) {
     var key = (id && id !== 'Unknown' && G.skills[id]) ? id : 'Unknown';
-    var s = G.skills[key];
-    var title = key === 'Unknown' ? '未选择' : (s ? s.name : key);
+    var en = (window.I18N && I18N.lang !== 'zh');
+    var title = key === 'Unknown'
+      ? (en ? 'Not set' : '未选择')
+      : ((window.I18N && I18N.skill(key)) || (G.skills[key] ? G.skills[key].name : key));
     return '<img class="skico" src="' + assetUrl('skill', key + '.png') + '" title="' + esc(title) + '" style="width:' + (size || 22) + 'px;height:' + (size || 22) + 'px">';
   }
   var TYPE_ICON = {
@@ -33,10 +35,10 @@
   function mainWeaponIcon(w, size) {
     if (!w) return '';
     return '<img class="wico" src="' + assetUrl('weapon_flat', 'Path_Wst_' + w.row + '.png') +
-      '" title="' + esc(w.name) + '" onerror="this.style.visibility=\'hidden\'" style="width:' + (size || 34) + 'px;height:' + (size || 34) + 'px">';
+      '" title="' + esc(weaponDisplayName(w)) + '" onerror="this.style.visibility=\'hidden\'" style="width:' + (size || 34) + 'px;height:' + (size || 34) + 'px">';
   }
-  function subWeaponIcon(w, size) { return w && w.sub && w.sub.key ? wicon('Wsb_' + w.sub.key + '00.png', size, w.sub.name) : ''; }
-  function specialWeaponIcon(w, size) { return w && w.special && w.special.key ? wicon('Wsp_' + w.special.key + '00.png', size, w.special.name) : ''; }
+  function subWeaponIcon(w, size) { return w && w.sub && w.sub.key ? wicon('Wsb_' + w.sub.key + '00.png', size, subDisplayName(w)) : ''; }
+  function specialWeaponIcon(w, size) { return w && w.special && w.special.key ? wicon('Wsp_' + w.special.key + '00.png', size, specialDisplayName(w)) : ''; }
   function typeIcon(cat, size) {
     var idx = TYPE_ICON[cat];
     if (idx == null) return '';
@@ -251,26 +253,26 @@
 
   /* ================= 对物伤害 ================= */
   var OBJECTS = [
-    { key: 'Wsb_Shield', name: '洒墨墙', hp: 500, icon: 'Wsb_Shield00' },
-    { key: 'NiceBall_Armor', name: '赞气弹装甲', hp: 470, icon: 'Wsp_SpNiceBall00' },
-    { key: 'ShockSonar', name: '声呐', hp: 480, icon: 'Wsp_SpShockSonar00' },
-    { key: 'GreatBarrier_Barrier', name: '大泡泡屏障', hp: 3072, icon: 'Wsp_SpGreatBarrier00', spu: 'field' },
-    { key: 'GreatBarrier_WeakPoint', name: '大泡泡弱点', hp: 1536, icon: 'Wsp_SpGreatBarrier01', spu: 'device' },
-    { key: 'Wsb_Sprinkler', name: '洒墨器', hp: 120, icon: 'Wsb_Sprinkler00' },
-    { key: 'Wsb_Flag', name: '跳跃信标', hp: 120, icon: 'Wsb_Beacon00' },
-    { key: 'Bomb_TorpedoBullet', name: '鱼雷', hp: 20, icon: 'Wsb_Bomb_Torpedo00' },
-    { key: 'Decoy', name: '诱饵', hp: 60, icon: 'Wsp_SpFirework00' },
-    { key: 'BulletPogo', name: '三重龙卷风', hp: 100, icon: 'Wsp_SpPogo00' },
-    { key: 'Chariot', name: '螃蟹坦克', hp: 500, icon: 'Wsp_SpChariot00' },
-    { key: 'Gachihoko_Barrier', name: '鱼虎屏障', hp: 1000, icon: 'Wsp_SpGachihoko00' },
-    { key: 'BlowerInhale', name: '吸墨机', hp: 1200, icon: 'Wsp_SpBlower00' },
-    { key: 'BulletUmbrellaCanopyNormal', name: '遮阳伞伞面', hp: 500, icon: 'Path_Wst_Shelter_Normal_00' },
-    { key: 'BulletUmbrellaCanopyNormal_Launched', name: '遮阳伞（发射）', hp: 1000, icon: 'Path_Wst_Shelter_Normal_00' },
-    { key: 'BulletUmbrellaCanopyWide', name: '帐篷伞伞面', hp: 700, icon: 'Path_Wst_Shelter_Wide_00' },
-    { key: 'BulletUmbrellaCanopyWide_Launched', name: '帐篷伞（发射）', hp: 1167, icon: 'Path_Wst_Shelter_Wide_00' },
-    { key: 'BulletUmbrellaCanopyCompact', name: '折叠伞伞面', hp: 200, icon: 'Path_Wst_Shelter_Compact_00' },
-    { key: 'BulletShelterCanopyFocus', name: '雨伞伞面', hp: 150, icon: 'Path_Wst_Shelter_Focus_00' },
-    { key: 'BulletShelterCanopyFocus_Launched', name: '雨伞（发射）', hp: 250, icon: 'Path_Wst_Shelter_Focus_00' }
+    { key: 'Wsb_Shield', name: '洒墨墙', nameEn: 'Splash Wall', hp: 500, icon: 'Wsb_Shield00' },
+    { key: 'NiceBall_Armor', name: '赞气弹装甲', nameEn: 'Booyah Bomb Armor', hp: 470, icon: 'Wsp_SpNiceBall00' },
+    { key: 'ShockSonar', name: '声呐', nameEn: 'Wave Breaker', hp: 480, icon: 'Wsp_SpShockSonar00' },
+    { key: 'GreatBarrier_Barrier', name: '大泡泡屏障', nameEn: 'Big Bubbler', hp: 3072, icon: 'Wsp_SpGreatBarrier00', spu: 'field' },
+    { key: 'GreatBarrier_WeakPoint', name: '大泡泡弱点', nameEn: 'Big Bubbler Weak Point', hp: 1536, icon: 'Wsp_SpGreatBarrier01', spu: 'device' },
+    { key: 'Wsb_Sprinkler', name: '洒墨器', nameEn: 'Sprinkler', hp: 120, icon: 'Wsb_Sprinkler00' },
+    { key: 'Wsb_Flag', name: '跳跃信标', nameEn: 'Squid Beakon', hp: 120, icon: 'Wsb_Beacon00' },
+    { key: 'Bomb_TorpedoBullet', name: '鱼雷', nameEn: 'Torpedo', hp: 20, icon: 'Wsb_Bomb_Torpedo00' },
+    { key: 'Decoy', name: '诱饵', nameEn: 'Super Chump', hp: 60, icon: 'Wsp_SpFirework00' },
+    { key: 'BulletPogo', name: '三重龙卷风', nameEn: 'Triple Splashdown', hp: 100, icon: 'Wsp_SpPogo00' },
+    { key: 'Chariot', name: '螃蟹坦克', nameEn: 'Crab Tank', hp: 500, icon: 'Wsp_SpChariot00' },
+    { key: 'Gachihoko_Barrier', name: '鱼虎屏障', nameEn: 'Rainmaker Shield', hp: 1000, icon: 'Wsp_SpGachihoko00' },
+    { key: 'BlowerInhale', name: '吸墨机', nameEn: 'Ink Vac', hp: 1200, icon: 'Wsp_SpBlower00' },
+    { key: 'BulletUmbrellaCanopyNormal', name: '遮阳伞伞面', nameEn: 'Splat Brella Canopy', hp: 500, icon: 'Path_Wst_Shelter_Normal_00' },
+    { key: 'BulletUmbrellaCanopyNormal_Launched', name: '遮阳伞（发射）', nameEn: 'Splat Brella (launched)', hp: 1000, icon: 'Path_Wst_Shelter_Normal_00' },
+    { key: 'BulletUmbrellaCanopyWide', name: '帐篷伞伞面', nameEn: 'Tenta Brella Canopy', hp: 700, icon: 'Path_Wst_Shelter_Wide_00' },
+    { key: 'BulletUmbrellaCanopyWide_Launched', name: '帐篷伞（发射）', nameEn: 'Tenta Brella (launched)', hp: 1167, icon: 'Path_Wst_Shelter_Wide_00' },
+    { key: 'BulletUmbrellaCanopyCompact', name: '折叠伞伞面', nameEn: 'Undercover Brella Canopy', hp: 200, icon: 'Path_Wst_Shelter_Compact_00' },
+    { key: 'BulletShelterCanopyFocus', name: '雨伞伞面', nameEn: 'Recycled Brella Canopy', hp: 150, icon: 'Path_Wst_Shelter_Focus_00' },
+    { key: 'BulletShelterCanopyFocus_Launched', name: '雨伞（发射）', nameEn: 'Recycled Brella (launched)', hp: 250, icon: 'Path_Wst_Shelter_Focus_00' }
   ];
 
   // 大泡泡的 HP 随「提升特殊武器性能」变化，三值来自解包的 MaxFieldHP / MaxHP
@@ -333,6 +335,11 @@
     });
   }
 
+  function objName(o) {
+    if (window.I18N && I18N.lang !== 'zh') return o.nameEn || o.name;
+    return o.name;
+  }
+
   function renderObject() {
     var root = $('#calcObjectBody');
     if (!root) return;
@@ -342,10 +349,10 @@
       '<div class="frow"><label>武器</label>' + wselHtml('coWeapon', def.id) + '</div>' +
       '<div class="frow">' +
       '<div class="grp"><label>伤害类型</label>' +
-      '<div class="seg" id="coMode"><button class="on" data-mode="max">最大值</button><button data-mode="min">最小值</button></div></div>' +
+      '<div class="seg" id="coMode"><button class="on" data-mode="max">' + T('最大值') + '</button><button data-mode="min">' + T('最小值') + '</button></div></div>' +
       '<div class="grp"><label class="switchline"><input type="checkbox" id="coObjectUp"> 装备</label>' +
-      '<img class="objico" src="' + assetUrl('skill', 'ObjectEffect_Up.png') + '" style="width:24px;height:24px" title="提升对物体攻击力"></div>' +
-      '<div class="grp"><label>敌方强化 AP</label><input type="number" id="coEnemyAp" value="0" min="0" max="57" style="width:70px"></div>' +
+      '<img class="objico" src="' + assetUrl('skill', 'ObjectEffect_Up.png') + '" style="width:24px;height:24px" title="' + esc(skillFullName('ObjectEffect_Up')) + '"></div>' +
+      '<div class="grp"><label>' + T('敌方强化 AP') + '</label><input type="number" id="coEnemyAp" value="0" min="0" max="57" style="width:70px"></div>' +
       '</div></div>' +
       '<div id="coOut" class="calc-out"></div>';
     bindWsel('coWeapon', function () { updateObject(); });
@@ -394,7 +401,7 @@
       var oeMark = oe > 1.0001 ? ' <span class="calc-rate">×' + oe.toFixed(2) + '</span>' : '';
       var rateMark = Math.abs(row.rate - 1) > 1e-9 ? ' <span class="calc-rate">×' + row.rate + '</span>' : '';
       return '<tr>' +
-        '<td><span class="objcell">' + senderIcon(row.obj.icon) + '<span>' + esc(row.obj.name) +
+        '<td><span class="objcell">' + senderIcon(row.obj.icon) + '<span>' + esc(objName(row.obj)) +
         ' <span class="calc-ap">' + row.hp + ' HP</span></span></span></td>' +
         '<td class="num">' + row.dmg.toFixed(1) + '</td>' +
         '<td class="num">' + row.htd + '</td>' +
@@ -405,17 +412,17 @@
 
     $('#coOut').innerHTML =
       '<div class="weapon-line">' + mainWeaponIcon(w, 40) + typeIcon(w.cat, 24) +
-      '<div class="weapon-line-text"><b>' + esc(w.name) + '</b><span class="hint">伤害行 ' + esc(w.damageRow) +
-      ' · 面板伤害 ' + (ctx.damageMax != null ? ctx.damageMax.toFixed(1) : '—') +
-      (ctx.damageMin != null ? ' / 衰减 ' + ctx.damageMin.toFixed(1) : '') +
-      ' · 当前显示 ' + (useMin ? '最小值' : '最大值') + '</span></div></div>' +
+      '<div class="weapon-line-text"><b>' + esc(weaponDisplayName(w)) + '</b><span class="hint">' +
+      T('伤害行') + ' ' + esc(w.damageRow) + ' · ' + T('面板伤害') + ' ' +
+      (ctx.damageMax != null ? ctx.damageMax.toFixed(1) : '—') +
+      (ctx.damageMin != null ? ' / ' + T('衰减') + ' ' + ctx.damageMin.toFixed(1) : '') +
+      ' · ' + T('当前显示') + ' ' + T(useMin ? '最小值' : '最大值') + '</span></div></div>' +
       '<table class="calc-table"><thead><tr>' +
-      '<th>物体</th><th>伤害</th><th>弹数</th><th>对物伤害</th><th>对物弹数</th>' +
+      '<th>' + T('物体') + '</th><th>' + T('伤害') + '</th><th>' + T('弹数') + '</th><th>' + T('对物伤害') + '</th><th>' + T('对物弹数') + '</th>' +
       '</tr></thead><tbody>' + html + '</tbody></table>' +
-      '<div class="calc-note">伤害 = 面板伤害 × 对物倍率（sendou 的 object-dmg.json，未列出的按 1.0）。' +
-      '对物栏按「提升对物体攻击力」主技能（10 AP）计算。' +
-      (hasSpu ? '大泡泡的血量随敌方 SP 强 AP 变化（' + barrierHp(spuAp).field + ' / ' + barrierHp(spuAp).device + '）。' : '') +
-      '副强 AP 目前只影响需要副武器强化的物体，解包里没有对应系数，先保留输入。</div>';
+      '<div class="calc-note">' + T('伤害 = 面板伤害 × 对物倍率（sendou 的 object-dmg.json，未列出的按 1.0）。对物栏按「提升对物体攻击力」主技能（10 AP）计算。') +
+      (hasSpu ? T('大泡泡的血量随敌方 SP 强 AP 变化（') + barrierHp(spuAp).field + ' / ' + barrierHp(spuAp).device + '）。' : '') +
+      T('副强 AP 目前只影响需要副武器强化的物体，解包里没有对应系数，先保留输入。') + '</div>';
   }
 
   var PLAYER_HEIGHT = 1.0;
@@ -498,7 +505,7 @@
       html += '<optgroup label="' + esc(cat) + '">';
       byCat[cat].forEach(function (w) {
         html += '<option value="' + w.id + '"' + (String(w.id) === String(sel) ? ' selected' : '') + '>' +
-          esc(w.name) + '（' + esc(w.sub.name) + ' / ' + esc(w.special.name) + '）</option>';
+          esc(weaponDisplayName(w)) + '（' + esc(subDisplayName(w)) + ' / ' + esc(specialDisplayName(w)) + '）</option>';
       });
       html += '</optgroup>';
     });
@@ -694,8 +701,8 @@
           }
           return { base: v6, now: v6, ap: 0 };
         }
-        case 'subName': return { base: null, now: null, ap: 0, text: (ctx.w && ctx.w.sub && ctx.w.sub.name) || '—' };
-        case 'specialName': return { base: null, now: null, ap: 0, text: (ctx.w && ctx.w.special && ctx.w.special.name) || '—' };
+        case 'subName': return { base: null, now: null, ap: 0, text: subDisplayName(ctx.w) || '—' };
+        case 'specialName': return { base: null, now: null, ap: 0, text: specialDisplayName(ctx.w) || '—' };
         case 'specialDamage': {
           var sp = (G.specialParams && G.specialParams[(ctx.w && ctx.w.special && ctx.w.special.key) || '']) || {};
           var v = maxOf(collectNums(sp, 'ValueMax'));
@@ -840,7 +847,7 @@
     overlay.className = 'rawmodal';
     overlay.id = 'rawOverlay';
     overlay.innerHTML = '<div class="rawbox">' +
-      '<div class="rawhead"><b>' + esc(w.name) + '</b>' +
+      '<div class="rawhead"><b>' + esc(weaponDisplayName(w)) + '</b>' +
       '<span>原始参数 · 同基础武器的 ' + kits.length + ' 个贴牌对比 · 共 ' + flat.length + ' 项</span>' +
       '<input type="text" id="rawFilter" placeholder="筛选参数名…" style="width:180px">' +
       '<button class="ghost" id="rawClose">关闭</button></div>' +
@@ -873,7 +880,7 @@
         ? '<div id="cbOut" class="calc-out"></div>'
         : '<div class="ba"><div class="ba-left"><div class="ba-slots" id="cbSlots"></div>' +
           '<div class="ba-picker" id="cbPicker"></div>' +
-          '<label class="tacline" title="战术饮料（能量站）">' +
+          '<label class="tacline" title="' + esc(T('战术饮料（能量站）')) + '">' +
           '<img src="' + assetUrl('weapon', 'Wsp_SpEnergyStand00.png') + '" style="width:24px;height:24px;object-fit:contain">' +
           '<span class="sw"><input type="checkbox" id="cbTac"' + (tacticooler ? ' checked' : '') + '>' +
           '<span class="sl"></span></span></label></div>' +
@@ -1034,7 +1041,8 @@
       html += '<div class="ba-pickergroup"><div class="ba-pglabel">' + g.title + '</div><div class="ba-pickergrid">';
       g.ids.forEach(function (id) {
         var s = G.skills[id] || {};
-        html += '<button class="ba-pk' + (cur === id ? ' on' : '') + '" data-skill="' + id + '" data-group="' + gi + '" title="' + esc(s.name || id) + '">' +
+        html += '<button class="ba-pk' + (cur === id ? ' on' : '') + '" data-skill="' + id + '" data-group="' + gi + '" title="' +
+          esc((window.I18N && I18N.skill(id)) || s.name || id) + '">' +
           '<img src="' + assetUrl('skill', id + '.png') + '"></button>';
       });
       html += '</div></div>';
@@ -1089,8 +1097,8 @@
 
     var html = '<div class="weapon-line">' +
       mainWeaponIcon(w, 44) + typeIcon(w.cat, 26) +
-      '<div class="weapon-line-text"><b>' + esc(weaponDisplayName(w)) + '</b><span class="hint">' + esc(w.type) +
-      ' · 总 AP ' + totalAp + ' / 57</span></div>' +
+      '<div class="weapon-line-text"><b>' + esc(weaponDisplayName(w)) + '</b><span class="hint">' +
+      T(esc(w.type)) + ' · ' + T('总 AP') + ' ' + totalAp + ' / 57</span></div>' +
       subWeaponIcon(w, 30) + '<span class="hint">' + esc(subDisplayName(w)) + '</span>' +
       specialWeaponIcon(w, 30) + '<span class="hint">' + esc(specialDisplayName(w)) + '</span>' +
       '<button class="ghost" id="cbRaw" style="margin-left:auto">原始参数</button>' +
@@ -1098,10 +1106,10 @@
 
     function groupExtra(title) {
       if (title === '次要武器') {
-        return '<span class="gtitle-side">' + subWeaponIcon(w, 24) + esc(w.sub.name) + '</span>';
+        return '<span class="gtitle-side">' + subWeaponIcon(w, 24) + esc(subDisplayName(w)) + '</span>';
       }
       if (title === '特殊武器' || title === '特殊武器伤害') {
-        return '<span class="gtitle-side">' + specialWeaponIcon(w, 24) + esc(w.special.name) + '</span>';
+        return '<span class="gtitle-side">' + specialWeaponIcon(w, 24) + esc(specialDisplayName(w)) + '</span>';
       }
       return '';
     }
@@ -1128,9 +1136,9 @@
             var hasCurve = row.skill && ((row.keys && row.keys[0]) || row.kind === 'subInk');
             html += '<div class="ba-card">' +
               (row.skill ? '<img class="card-skill" src="' + assetUrl('skill', row.skill + '.png') +
-                '" title="' + esc(skillName(row.skill)) + '">' : '') +
+                '" title="' + esc((window.I18N && I18N.skill(row.skill)) || skillName(row.skill)) + '">' : '') +
               '<div class="l">' + esc(row.label) + (r.ap ? '<span class="calc-ap">AP ' + r.ap + '</span>' : '') +
-              (hasCurve ? '<button class="curvebtn" data-gi="' + gi2 + '" data-ri="' + ri + '" title="查看 AP 曲线">' +
+              (hasCurve ? '<button class="curvebtn" data-gi="' + gi2 + '" data-ri="' + ri + '" title="' + esc(T('查看 AP 曲线')) + '">' +
                 '<svg width="13" height="13" viewBox="0 0 16 16"><path d="M1 14 L5 8 L9 10 L14 2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>' +
                 '</button>' : '') + '</div>' +
               '<div class="v ' + cls + '">' + fmtVal(r.now, row.fmt) + '</div>' +
@@ -1215,11 +1223,11 @@
             '</div>';
         }
         return '<div class="edstepline" draggable="true" data-idx="' + i + '">' +
-          '<span class="drag" title="拖动排序">☰</span>' +
+          '<span class="drag" title="' + esc(T('拖动排序')) + '">☰</span>' +
           '<span>' + (i + 1) + '</span>' + stepBody(s) +
           '<span class="hint">' + (typeof TYPES !== 'undefined' && TYPES[s.t] ? TYPES[s.t] : s.t) + '</span>' +
-          '<span class="pen" data-pen="' + i + '" title="编辑这条">✎</span>' +
-          '<span class="rm" data-rm="' + i + '" title="删除">✕</span>' +
+          '<span class="pen" data-pen="' + i + '" title="' + esc(T('编辑这条')) + '">✎</span>' +
+          '<span class="rm" data-rm="' + i + '" title="' + esc(T('删除')) + '">✕</span>' +
           '</div>';
       }).join('');
     }
@@ -1624,7 +1632,9 @@
 
   function filterCircleHtml(id, big, skill) {
     var key = (skill && skill !== 'Unknown' && G.skills[skill]) ? skill : 'Unknown';
-    return '<button class="ba-cell' + (big ? ' main' : '') + '" data-fc="' + id + '" title="' + esc(skill ? skillName(skill) : '不限') + '">' +
+    var anyLabel = (window.I18N && I18N.lang !== 'zh') ? 'Any' : '不限';
+    return '<button class="ba-cell' + (big ? ' main' : '') + '" data-fc="' + id + '" title="' +
+      esc(skill ? skillName(skill) : anyLabel) + '">' +
       '<img src="' + assetUrl('skill', key + '.png') + '"></button>';
   }
 
@@ -1707,6 +1717,18 @@
     var ex = $('#flExDone');
     if (ex) ex.addEventListener('change', function () { filterState.excludeDone = ex.checked; });
     $('#flGo').addEventListener('click', runFilter);
+    try {
+      if (new URLSearchParams(location.search).get('sim') === 'runfilter') {
+        setTimeout(function () {
+          filterState.subs = ['MainInk_Save', 'MainInk_Save', null];
+          runFilter();
+          setTimeout(function () {
+            var n = document.querySelector('.fl-name');
+            if (n) n.click();
+          }, 400);
+        }, 500);
+      }
+    } catch (e) {}
   }
 
   function isDoneGear(g) {
@@ -1809,7 +1831,12 @@
         : '<span class="fl-gearimg ph">?</span>';
     }
     $('#flOut').innerHTML =
-      '<div class="calc-note">主技能匹配 ' + totalMatched + ' 件，其中符合副技能/操作要求 ' + best.length + ' 件，显示前 ' + shown.length + ' 件（点装备名可展开操作）：</div>' +
+      '<div class="calc-note">' +
+        ((window.I18N && I18N.lang !== 'zh')
+          ? (totalMatched + ' gear matched the main ability, ' + best.length + ' of them meet the sub/step requirements; showing ' +
+             shown.length + ' (click a gear name to expand the steps):')
+          : ('主技能匹配 ' + totalMatched + ' 件，其中符合副技能/操作要求 ' + best.length + ' 件，显示前 ' + shown.length +
+             ' 件（点装备名可展开操作）：')) + '</div>' +
       '<table class="calc-table fl-table"><thead><tr><th>装备</th><th>品牌</th><th>当前种子</th><th>需更新</th><th>碎片</th><th>饮料券</th><th>操作</th></tr></thead><tbody>' +
       shown.map(function (r, i) {
         var lines = [];
@@ -1839,14 +1866,18 @@
             n0++;
           }
         } else {
-          lines.push('1. 主技能匹配，暂无副技能规划');
+          lines.push((window.I18N && I18N.lang !== 'zh')
+            ? '1. Main ability matched, no sub abilities planned'
+            : '1. 主技能匹配，暂无副技能规划');
         }
         var rows = lines.map(function (t) { return '<div class="calc-note">' + t + '</div>'; }).join('');
         return '<tr class="fl-row" data-fi="' + i + '">' +
-          '<td><div class="fl-name">' + gearImg(r.gear) + '<span>' + esc(r.gear.name) + '</span>' +
+          '<td><div class="fl-name">' + gearImg(r.gear) + '<span>' + esc(gearDisplayName(r.gear.name)) + '</span>' +
           '<span class="calc-ap">' + esc(slotCn(r.gear.slot)) + '</span>' +
           (isDoneGear(r.gear) ? '<span class="calc-rate">已完成装备</span>' : '') + '</div></td>' +
-          '<td>' + esc((G.brands[r.gear.brand] || {}).name || '') + '</td>' +
+          '<td><span class="fl-brand">' +
+            (r.gear.brand ? '<img src="' + assetUrl('brand', r.gear.brand + '.png') + '">' : '') +
+            esc(brandDisplayName(r.gear.brand, (G.brands[r.gear.brand] || {}).name || '')) + '</span></td>' +
           '<td class="num mono">0x' + r.gear.seed.toString(16) + '</td>' +
           '<td class="num">' + (r.mainOnly ? '—' : r.advance) + '</td>' +
           '<td class="num">' + (r.chunks ? r.chunks : '—') + '</td>' +
@@ -1902,7 +1933,8 @@
     if (!root) return;
     var choices = gearChoices();
     var opts = choices.map(function (c) {
-      return '<option value="' + esc(c.key) + '">' + esc(c.label) + '（' + esc(slotCn(c.slot)) + '）</option>';
+      var dn = (window.I18N && I18N.lang !== 'zh') ? I18N.nGear(c.label) : c.label;
+      return '<option value="' + esc(c.key) + '">' + esc(dn) + '（' + esc(slotCn(c.slot)) + '）</option>';
     }).join('');
 
     root.innerHTML =
@@ -2096,7 +2128,7 @@
       (multi ? '<th>饮料券</th>' : '') +
       '<th>技能槽</th><th>装备能力</th><th>新种子</th><th>操作</th></tr></thead><tbody>' +
       (body || '<tr><td colspan="5" class="hint">没有结果</td></tr>') + '</tbody></table>' +
-      '<div class="calc-note">每 roll 一次：<code>seed = xorshift32(seed)</code>；有饮料时先判 <code>seed % 100 ≤ 29</code> 直接出目标技能，否则按品牌权重抽取。' +
+      '<div class="calc-note">' + T('每 roll 一次：seed = xorshift32(seed)；有饮料时先判 seed % 100 ≤ 29，命中直接给目标技能，否则按品牌权重抽取。') +
       (multi ? '当前勾选多张饮料券，表格按「每种饮料各跑一遍」列出；取消到只剩一张可以得到单一序列。' : '') + '</div>';
 
     $$('button[data-useseed]').forEach(function (b) {

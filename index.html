@@ -165,7 +165,11 @@ details.todocol[open] summary:before{content:'▾ '}
 .gt-skills .gl-circle{width:28px;height:28px}
 .gt-skills .gl-circle.big{width:36px;height:36px}
 .gt-skills .gl-circle img{width:100%;height:100%;object-fit:contain}
-.todocols{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.slotcols{grid-column:1 / -1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+.slotcol{background:rgba(255,255,255,.02);border:1px solid var(--border);border-radius:14px;padding:12px;min-width:0}
+.slotcolhead{font-size:12.5px;color:var(--muted);display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.slotcolbody{display:grid;grid-template-columns:1fr;gap:10px}
+.slotcolbody .card{margin:0;min-width:0}.todocols{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .todocol{background:rgba(255,255,255,.02);border:1px solid var(--border);border-radius:10px;padding:10px}
 .todocolhead{font-size:12px;color:var(--muted);margin-bottom:8px;display:flex;justify-content:space-between}
 .todocol .row{margin-bottom:8px}
@@ -392,6 +396,16 @@ html[lang="en"] .ba-rowlabel{min-width:46px;width:auto}
 .drinkchip:hover{border-color:var(--accent);color:var(--text)}
 .drinkchip.on{background:rgba(168,130,255,.22);border-color:var(--accent);color:#fff}
 .brandchip img{width:20px;height:20px;object-fit:contain;border-radius:4px;background:#fff2}
+.card-clickable{cursor:pointer}
+.card-clickable:hover{border-color:var(--accent)}
+.fl-brand{display:inline-flex;align-items:center;gap:5px}
+.fl-brand img{width:16px;height:16px;object-fit:contain;border-radius:3px;background:#fff2}
+.brandbadge{position:absolute;top:8px;right:10px;display:inline-flex;align-items:center;gap:4px;
+  font-size:11px;color:var(--muted);background:var(--panel2);border:1px solid var(--border);
+  border-radius:999px;padding:2px 7px 2px 4px;max-width:120px;overflow:hidden;white-space:nowrap}
+.brandbadge img{width:14px;height:14px;object-fit:contain;border-radius:3px;background:#fff2}
+.cardhint{position:absolute;right:12px;bottom:8px;font-size:11px;color:var(--muted);opacity:.7}
+.card{position:relative}
 .gl-seedval{font-size:12.5px;color:var(--text)}
 .gl-edit{margin-left:auto;font-size:11px;opacity:.6}
 .gl-card:hover{border-color:var(--accent)}
@@ -481,6 +495,7 @@ html[lang="en"] .ba-rowlabel{min-width:46px;width:auto}
       <div class="bar col">
         <div class="frow">
           <div class="grp" id="slotFilter"><label>部位</label></div>
+          <button class="ghost" id="btnLibLayout">按部位分块</button>
           <input type="text" id="search" placeholder="搜索装备名…" style="width:180px">
           <button class="ghost" id="btnClearFilter">清空筛选</button>
           <button class="primary" id="btnAdd">+ 录入装备</button>
@@ -516,6 +531,7 @@ html[lang="en"] .ba-rowlabel{min-width:46px;width:auto}
       <div class="bar col">
         <div class="frow">
           <div class="grp" id="doneSlotFilter"><label>部位</label></div>
+          <button class="ghost" id="btnDoneLayout">按部位分块</button>
           <div class="grp grow" id="doneSkillFilter"><label>技能</label></div>
           <input type="text" id="doneSearch" placeholder="搜索装备名…" style="width:180px">
           <button class="ghost" id="doneSearchClear">清空</button>
@@ -737,7 +753,11 @@ const SK = {};
 SKILLS.forEach(([id,cn,short]) => SK[id] = {id,cn,short,src:skimg(id,cn)});
 SK.Unknown.src = assetUrl('skill', 'Unknown.png');
 const DRINK_NAME = {none:'无饮料', multi:'多饮料', other:'其它饮料'};
-const drinkLabel = d => SK[d] ? SK[d].short : (DRINK_NAME[d] || d);
+const DRINK_NAME_EN = {none:'No ticket', multi:'Multiple', other:'Other ticket'};
+const drinkLabel = d => {
+  const en = window.I18N && I18N.lang !== 'zh';
+  return (window.I18N && I18N.skill(d)) || (SK[d] ? SK[d].short : ((en ? DRINK_NAME_EN[d] : DRINK_NAME[d]) || d));
+};
 /* 只在对应部位作为大技能出现的技能 */
 const HEAD_ONLY = ['StartAllUp','EndAllUp','MinorityUp','ComeBack'];
 const BODY_ONLY = ['SquidMoveSpatter_Reduction','DeathMarking','ThermalInk','Exorcist','ExSkillDouble'];
@@ -766,9 +786,9 @@ DONE.forEach(d => { if(!d.plan) d.plan = {main:d.main, subs:d.subs}; });
 /* ---------------- 状态 ---------------- */
 const S = {
   view: (location.hash.replace('#','') || 'gearlib'),
-  libSlots:new Set(), libSkills:new Set(), search:'',
+  libSlots:new Set(), libSkills:new Set(), search:'', libLayout:'columns',
   todoTab:'drink', todoLayout:'unified', todoDrinks:new Set(),
-  doneSlots:new Set(), doneSkills:new Set(), doneSearch:'', circles:[2,2,2,2],
+  doneSlots:new Set(), doneSkills:new Set(), doneSearch:'', doneLayout:'unified', circles:[2,2,2,2],
   editing:null,   // {mode:'new'|'edit', gear, targetList}
 };
 if(!['gearlib','library','todo','plan','done'].includes(S.view)) S.view = 'gearlib';
@@ -785,12 +805,18 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const stepDone = s => !!s.ok;
 const allDone = g => g.steps.length > 0 && g.steps.every(stepDone);
-const skillTitle = id => id && SK[id] ? SK[id].cn : '未规划';
+const skillTitle = id => {
+  if (!id) return (window.I18N && I18N.lang !== 'zh') ? 'not planned' : '未规划';
+  const en = window.I18N && I18N.skill(id);
+  if (en) return en;
+  return SK[id] ? SK[id].cn : ((window.I18N && I18N.lang !== 'zh') ? 'not planned' : '未规划');
+};
 
 function skillImg(id, cls, size){
   if(!id) return '';
   const st = size ? ` style="width:${size}px;height:${size}px"` : '';
-  const cn = (SK[id] && SK[id].cn) || id;
+  const en = window.I18N && I18N.lang !== 'zh';
+  const cn = (window.I18N && I18N.skill(id)) || (SK[id] && SK[id].cn) || id;
   return `<img class="${cls||'sk'}" src="${BASE}skill-icons/${encodeURIComponent(id)}.png" title="${esc(cn)}"${st}>`;
 }
 
@@ -801,16 +827,16 @@ function comboHtml(main, subs, opts){
   const p = opts.prefix || '';
   let h = `<div class="combo">`;
   if(main){
-    h += `<span class="sc big" title="${esc(p)}主技能：${esc(skillTitle(main))}">${skillImg(main)}</span>`;
+    h += `<span class="sc big" title="${esc(p)}${T('主技能')}：${esc(skillTitle(main))}">${skillImg(main)}</span>`;
   } else {
-    h += `<span class="sc big empty" title="${esc(p)}主技能未规划"><img src="${assetUrl('skill', 'Unknown.png')}"></span>`;
+    h += `<span class="sc big empty" title="${esc(p)}${T('主技能未规划')}"><img src="${assetUrl('skill', 'Unknown.png')}"></span>`;
   }
   for(let i=0;i<3;i++){
     const id = subList[i];
     if(id){
-      h += `<span class="sc small" title="${esc(p)}副技能 ${i+1}：${esc(skillTitle(id))}">${skillImg(id)}</span>`;
+      h += `<span class="sc small" title="${esc(p)}${T('副技能')} ${i+1}：${esc(skillTitle(id))}">${skillImg(id)}</span>`;
     } else {
-      h += `<span class="sc small empty" title="${esc(p)}副技能 ${i+1} 未规划"><img src="${assetUrl('skill', 'Unknown.png')}"></span>`;
+      h += `<span class="sc small empty" title="${esc(p)}${T('副技能')} ${i+1} ${T('未规划')}"><img src="${assetUrl('skill', 'Unknown.png')}"></span>`;
     }
   }
   return h + `</div>`;
@@ -857,12 +883,17 @@ function chipHtml(label, on, attr, imgSrc){
 }
 function renderSlotChips(el, set, name){
   el.querySelectorAll('.chip').forEach(c => c.remove());
-  ['头','身','脚'].forEach(s => el.insertAdjacentHTML('beforeend', chipHtml(s, set.has(s), `data-${name}="${s}"`)));
+  const en2 = window.I18N && I18N.lang !== 'zh';
+  [['头','Head'],['身','Body'],['脚','Shoes']].forEach(([zh,en]) =>
+    el.insertAdjacentHTML('beforeend', chipHtml(en2 ? en : zh, set.has(zh), `data-${name}="${zh}"`)));
 }
 function renderSkillChips(el, set, name){
   el.querySelectorAll('.chip').forEach(c => c.remove());
-  SKILLS.forEach(([id,cn,short]) => el.insertAdjacentHTML('beforeend',
-    chipHtml(short, set.has(id), `data-${name}="${id}"`, SK[id].src)));
+  SKILLS.forEach(([id,cn,short]) => {
+    const label = (window.I18N && I18N.skill(id)) || short;
+    el.insertAdjacentHTML('beforeend',
+      chipHtml(label, set.has(id), `data-${name}="${id}"`, assetUrl('skill', id + '.png')));
+  });
 }
 
 /* ---------------- 装备库 ---------------- */
@@ -879,17 +910,20 @@ function libFiltered(){
   });
 }
 function renderLib(){
+  const libBtn = $('#btnLibLayout');
+  if(libBtn) libBtn.classList.toggle('on', S.libLayout === 'columns');
   renderSlotChips($('#slotFilter'), S.libSlots, 'slot');
   renderSkillChips($('#skillFilter'), S.libSkills, 'skill');
   const list = libFiltered();
-  $('#libCount').textContent = `共 ${GEARS.length} 件`;
+  $('#libCount').textContent = (window.I18N && I18N.lang !== 'zh')
+    ? `${GEARS.length} items` : `共 ${GEARS.length} 件`;
   const grid = $('#libGrid');
   if(!list.length){ grid.innerHTML = '<div class="emptyhint">没有符合条件的装备</div>'; return; }
-  grid.innerHTML = list.map(g => `
-    <div class="card">
-      <button class="ghost editbtn" data-act="edit" data-k="${g._k}">编辑</button>
+  const cardLib = g => `
+    <div class="card card-clickable" data-act="edit" data-k="${g._k}">
+      ${brandBadgeHtml(g)}
       <div class="top">
-        ${g.file ? `<img class="face" src="${img(g.file)}" title="${esc(g.name)}">` : ''}
+        ${g.file ? `<img class="face" src="${img(g.file)}" title="${esc(window.I18N && I18N.lang !== 'zh' ? I18N.nGear(g.name) : g.name)}">` : ''}
         <div>
           <div class="name">${esc(window.I18N && I18N.lang !== 'zh' ? I18N.nGear(g.name) : g.name)}</div>
           <div class="sub"><span class="slot">${g.slot||'—'}</span> ${drinkLabel(g.drink)}${g.target?' · '+esc(g.target):''}</div>
@@ -903,7 +937,50 @@ function renderLib(){
             <span class="n">${i+1}</span><span class="lbl">${stepBody(s)}</span>
           </label>`).join('')}
       </div>
-    </div>`).join('');
+      <div class="cardhint">${T('点击编辑')}</div>
+    </div>`;
+  grid.innerHTML = S.libLayout === 'columns'
+    ? slotColumnsHtml(list, cardLib)
+    : list.map(cardLib).join('');
+}
+
+
+/* 卡片列表按部位分成三块，每块内部两列排布 */
+function slotColumnsHtml(list, renderCard) {
+  const order = ['头','身','脚'];
+  const en = window.I18N && I18N.lang !== 'zh';
+  const label = {'头':'Head','身':'Body','脚':'Shoes'};
+  const buckets = { '头': [], '身': [], '脚': [] };
+  list.forEach(g => { const k = buckets[g.slot] ? g.slot : '头'; buckets[k].push(g); });
+  return '<div class="slotcols">' + order.map(k =>
+    '<section class="slotcol">' +
+      '<header class="slotcolhead">' + (en ? label[k] : k) +
+        ' <span class="cnt">' + buckets[k].length + '</span></header>' +
+      (buckets[k].length
+        ? '<div class="slotcolbody">' + buckets[k].map(renderCard).join('') + '</div>'
+        : '<div class="emptyhint">—</div>') +
+    '</section>').join('') + '</div>';
+}
+
+/* 从装备库里查这件装备的品牌（待完成/已完成只存名字和部位） */
+function gearBrandOf(g) {
+  if (!window.GEAR_DATA) return null;
+  var db = window.GEAR_DATA.load();
+  if (!db || !db.gear) return null;
+  var slotMap = { '头': 'head', '身': 'clothes', '脚': 'shoes' };
+  var slot = slotMap[g.slot] || g.slot;
+  var item = db.gear[slot + ':' + g.name];
+  return item ? item.brand : null;
+}
+function brandBadgeHtml(g) {
+  var id = gearBrandOf(g);
+  if (!id) return '';
+  var en = window.I18N && I18N.lang !== 'zh';
+  var name = (GAME_DATA.brands && GAME_DATA.brands[id] && GAME_DATA.brands[id].name) || id;
+  if (en && window.I18N) name = I18N.nBrand(id, name);
+  return '<span class="brandbadge">' +
+    '<img src="' + assetUrl('brand', id + '.png') + '" title="' + esc(name) + '">' +
+    '<span>' + esc(name) + '</span></span>';
 }
 
 /* ---------------- TODO ---------------- */
@@ -962,9 +1039,10 @@ function renderTodoStats(){
         '<div class="todocols">';
   ['头','身','脚'].forEach(function(k){
     html += '<div class="todocol statscard" data-slot="' + k + '" style="cursor:pointer">' +
-      '<div class="todocolhead">' + k + '</div>' +
-      '<div style="font-size:16px;font-weight:700;color:var(--text)">约需 ' + bySlot[k].total + ' 局</div>' +
-      '<div class="hint" style="font-size:11px;margin-top:2px">点击查看明细</div></div>';
+      '<div class="todocolhead">' + (_en ? ({'头':'Head','身':'Body','脚':'Shoes'}[k] || k) : k) + '</div>' +
+      '<div style="font-size:16px;font-weight:700;color:var(--text)">' +
+        (_en ? ('~' + bySlot[k].total + ' matches') : ('约需 ' + bySlot[k].total + ' 局')) + '</div>' +
+      '<div class="hint" style="font-size:11px;margin-top:2px">' + T('点击查看明细') + '</div></div>';
   });
   html += '</div></div>';
   box.innerHTML = html;
@@ -993,7 +1071,8 @@ function showStatsDetail(slot, data){
       '<b style="margin-left:auto">' + it.n + ' 局</b></div>';
   }).join('') || '<div class="emptyhint">没有需要计数的操作</div>';
   overlay.innerHTML = '<div class="rawbox" style="width:min(560px,94vw)">' +
-    '<div class="rawhead"><b>' + slot + ' 部位明细</b><span>共计 ' + data.total + ' 局</span>' +
+    '<div class="rawhead"><b>' + (_en ? (slot + ' details') : (slot + ' 部位明细')) + '</b><span>' +
+      (_en ? ('total ' + data.total + ' matches') : ('共计 ' + data.total + ' 局')) + '</span>' +
     '<button class="ghost" id="statsClose">关闭</button></div>' +
     '<div style="padding:6px 16px 16px;max-height:70vh;overflow:auto">' + rows + '</div></div>';
   document.body.appendChild(overlay);
@@ -1207,8 +1286,10 @@ $('#doneSearchClear').onclick = () => {
   renderDone();
 };
 function renderDone(){
+  const doneBtn = $('#btnDoneLayout');
+  if(doneBtn) doneBtn.classList.toggle('on', S.doneLayout === 'columns');
   const dc = $('#doneCount');
-  if(dc) dc.textContent = `共 ${DONE.length} 件`;
+  if(dc) dc.textContent = (window.I18N && I18N.lang !== 'zh') ? `${DONE.length} items` : `共 ${DONE.length} 件`;
   renderSlotChips($('#doneSlotFilter'), S.doneSlots, 'dslot');
   renderSkillChips($('#doneSkillFilter'), S.doneSkills, 'dskill');
   const cEl = $('#circles');
@@ -1219,18 +1300,22 @@ function renderDone(){
   const list = doneFiltered();
   const grid = $('#doneGrid');
   if(!list.length){ grid.innerHTML = '<div class="emptyhint">没有符合条件的已完成装备</div>'; return; }
-  grid.innerHTML = list.map(g => `
-    <div class="card">
-      <button class="ghost editbtn" data-act="editdone" data-k="${g._k}">编辑</button>
+  const cardDone = g => `
+    <div class="card card-clickable" data-act="editdone" data-k="${g._k}">
+      ${brandBadgeHtml(g)}
       <div class="top">
-        ${g.file ? `<img class="face" src="${img(g.file)}" title="${esc(g.name)}">` : ''}
+        ${g.file ? `<img class="face" src="${img(g.file)}" title="${esc(window.I18N && I18N.lang !== 'zh' ? I18N.nGear(g.name) : g.name)}">` : ''}
         <div>
           <div class="name">${esc(window.I18N && I18N.lang !== 'zh' ? I18N.nGear(g.name) : g.name)}</div>
           <div class="sub"><span class="slot">${g.slot||'—'}</span> ${esc(g.target||'')}</div>
         </div>
       </div>
       ${comboHtml(g.main, g.subs)}
-    </div>`).join('');
+      <div class="cardhint">${T('点击编辑')}</div>
+    </div>`;
+  grid.innerHTML = S.doneLayout === 'columns'
+    ? slotColumnsHtml(list, cardDone)
+    : list.map(cardDone).join('');
 }
 
 /* ---------------- 备忘录（Markdown 逐行编辑） ---------------- */
@@ -1354,19 +1439,28 @@ document.addEventListener('click', e => {
     render();
     return;
   }
+  if(e.target.closest('#btnLibLayout')){
+    S.libLayout = S.libLayout === 'columns' ? 'unified' : 'columns';
+    renderLib(); return;
+  }
+  if(e.target.closest('#btnDoneLayout')){
+    S.doneLayout = S.doneLayout === 'columns' ? 'unified' : 'columns';
+    renderDone(); return;
+  }
   const tab = e.target.closest('.tab');
   if(tab && tab.dataset.tab){ S.todoTab = tab.dataset.tab; renderTodo(); return; }
   if(tab && tab.dataset.layout){ S.todoLayout = tab.dataset.layout; renderTodo(); return; }
-  const btn = e.target.closest('button[data-act]');
-  if(btn && btn.dataset.act === 'edit'){
-    const g = GEARS.find(x => x._k === btn.dataset.k);
-    if(g) openEditor('edit', g);
-    return;
-  }
-  if(btn && btn.dataset.act === 'editdone'){
-    const d = DONE.find(x => x._k === btn.dataset.k);
-    if(d) openEditor('done', d);
-    return;
+  /* 编辑入口：按钮或整卡点击（checkbox / 步骤 / 链接不触发） */
+  const actEl = e.target.closest('[data-act]');
+  if(actEl && !e.target.closest('input,label.step,a,button.ghost')){
+    if(actEl.dataset.act === 'edit'){
+      const g = GEARS.find(x => x._k === actEl.dataset.k);
+      if(g){ openEditor('edit', g); return; }
+    }
+    if(actEl.dataset.act === 'editdone'){
+      const d = DONE.find(x => x._k === actEl.dataset.k);
+      if(d){ openEditor('done', d); return; }
+    }
   }
   const pen = e.target.closest('.pen');
   if(pen && S.editing){
@@ -1492,7 +1586,7 @@ $('#addResults').onclick = e => {
 function skillSelect(id, cls, pool){
   const list = (pool || SUB_POOL).map(sid => SK[sid]).filter(Boolean);
   const opts = ['<option value="">（未选）</option>'].concat(
-    list.map(x => `<option value="${x.id}" ${x.id===id?'selected':''}>${x.short}</option>`));
+    list.map(x => `<option value="${x.id}" ${x.id===id?'selected':''}>${(window.I18N && I18N.skill(x.id)) || x.short}</option>`));
   return `<select class="${cls||''}">${opts.join('')}</select>`;
 }
 

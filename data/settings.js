@@ -25,9 +25,13 @@
     D.save(db);
     try { localStorage.setItem('splat3_seedkey', JSON.stringify({ key: key, h: h })); } catch (e) {}
     if (msg) {
+      var en = window.I18N && I18N.lang !== 'zh';
       msg.className = 'hint';
-      msg.textContent = (label || '已保存 SeedKey') + '：填充 ' + changed + ' 件，跳过已有种子 ' + skipped + ' 件' +
-        (missing ? '，缺 gearId ' + missing + ' 件' : '');
+      msg.textContent = en
+        ? ((label || 'SeedKey saved') + ': filled ' + changed + ', skipped ' + skipped +
+           (missing ? ', missing gearId ' + missing : ''))
+        : ((label || '已保存 SeedKey') + '：填充 ' + changed + ' 件，跳过已有种子 ' + skipped + ' 件' +
+           (missing ? '，缺 gearId ' + missing + ' 件' : ''));
     }
     return { ok: true, filled: changed, skipped: skipped, missing: missing };
   }
@@ -211,7 +215,8 @@
       return saved && saved.key && saved.h ? saved : null;
     })();
     if (bootKey && window.SEEDKEY) {
-      fillSeedsFromKey(bootKey.key, bootKey.h, '已从本机 SeedKey 自动填充');
+      fillSeedsFromKey(bootKey.key, bootKey.h,
+        (window.I18N && I18N.lang !== 'zh') ? 'Auto-filled from local SeedKey' : '已从本机 SeedKey 自动填充');
     }
   } catch (e) {}
 })();
