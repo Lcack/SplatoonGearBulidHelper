@@ -165,6 +165,41 @@ details.todocol[open] summary:before{content:'▾ '}
 .gt-skills .gl-circle{width:28px;height:28px}
 .gt-skills .gl-circle.big{width:36px;height:36px}
 .gt-skills .gl-circle img{width:100%;height:100%;object-fit:contain}
+.sum-tag{display:inline-block;font-size:10.5px;color:var(--muted);background:rgba(255,255,255,.06);
+  border-radius:4px;padding:1px 4px;margin-right:3px;vertical-align:middle;font-variant-numeric:tabular-nums}
+.sum-plus{color:var(--muted);margin:0 4px;font-size:11px}
+.sum-editbar{margin-top:8px;text-align:right}
+.sre-wrap{padding:10px 16px;max-height:60vh;overflow:auto}
+.sre-row{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.sre-row select{flex:1;min-width:120px;background:var(--panel2);color:var(--text);
+  border:1px solid var(--border);border-radius:8px;padding:5px 8px;font-size:12.5px}
+.sre-foot{display:flex;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid var(--border)}
+.sum-wrap{padding:12px 16px 18px;overflow:auto;max-height:calc(88vh - 54px)}
+.sum-fold{border:1px solid var(--border);border-radius:10px;margin-bottom:10px;background:var(--panel2)}
+.sum-fold>summary{cursor:pointer;padding:9px 12px;font-size:13px;list-style:none;display:flex;align-items:center;gap:6px}
+.sum-fold>summary::-webkit-details-marker{display:none}
+.sum-fold>summary:before{content:'▸';color:var(--muted);transition:transform .15s}
+.sum-fold[open]>summary:before{transform:rotate(90deg)}
+.sum-body{padding:0 12px 12px}
+.sum-table{width:100%;border-collapse:collapse;font-size:12.5px;margin:0 auto;table-layout:fixed}
+.sum-table col.col-skill{width:26%}
+.sum-table col{width:24.66%}
+.sum-table col{width:auto}
+.sum-table th{text-align:center;color:var(--muted);font-weight:500;padding:7px 10px;
+  border-bottom:1px solid var(--border);border-right:1px solid var(--border)}
+.sum-table td{text-align:center;padding:7px 10px;border-bottom:1px solid rgba(255,255,255,.06);
+  border-right:1px solid var(--border);vertical-align:middle}
+.sum-table th:last-child,.sum-table td:last-child{border-right:none}
+.sum-table tr:last-child td{border-bottom:none}
+.sum-table thead th:first-child{min-width:96px}
+
+.sum-skillcell{white-space:nowrap;text-align:center;padding:6px 6px;overflow:hidden}
+.sum-gears{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+.sum-gear{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;justify-content:center;background:rgba(255,255,255,.04);
+  border:1px solid var(--border);border-radius:8px;padding:3px 8px 3px 4px;font-size:12px}
+.sum-gear img{width:24px;height:24px;object-fit:contain;background:rgba(0,0,0,.28);border-radius:4px;padding:1px}
+.sum-dash{color:var(--muted)}
+.sum-skill{vertical-align:middle;margin-right:2px}
 .slotcols{grid-column:1 / -1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
 .slotcol{background:rgba(255,255,255,.02);border:1px solid var(--border);border-radius:14px;padding:12px;min-width:0}
 .slotcolhead{font-size:12.5px;color:var(--muted);display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
@@ -404,7 +439,9 @@ html[lang="en"] .ba-rowlabel{min-width:46px;width:auto}
   font-size:11px;color:var(--muted);background:var(--panel2);border:1px solid var(--border);
   border-radius:999px;padding:2px 7px 2px 4px;max-width:120px;overflow:hidden;white-space:nowrap}
 .brandbadge img{width:14px;height:14px;object-fit:contain;border-radius:3px;background:#fff2}
-.cardhint{position:absolute;right:12px;bottom:8px;font-size:11px;color:var(--muted);opacity:.7}
+.step .lbl,.step>span{white-space:nowrap}
+.step{font-size:12px}
+.steps{font-size:12px}.cardhint{position:absolute;right:12px;bottom:8px;font-size:11px;color:var(--muted);opacity:.7}
 .card{position:relative}
 .gl-seedval{font-size:12.5px;color:var(--text)}
 .gl-edit{margin-left:auto;font-size:11px;opacity:.6}
@@ -535,6 +572,7 @@ html[lang="en"] .ba-rowlabel{min-width:46px;width:auto}
           <div class="grp grow" id="doneSkillFilter"><label>技能</label></div>
           <input type="text" id="doneSearch" placeholder="搜索装备名…" style="width:180px">
           <button class="ghost" id="doneSearchClear">清空</button>
+          <button class="primary" id="btnSummary">装备汇总</button>
         </div>
       </div>
       <div class="bar">
@@ -699,9 +737,8 @@ let DONE = window.__DONE_SEED || [];
 /* 资源来源：默认走 splat3 仓库的 jsDelivr CDN，可在设置里切回本地 */
 const ASSET_CDN = 'https://cdn.jsdelivr.net/gh/Lcack/splat3@main/images/';
 const BASE = './assets/';
-/* 默认用本地 assets；以后要切 CDN 把下面的默认值改成 'cdn' 即可 */
-let ASSET_MODE = 'local';
-try { ASSET_MODE = localStorage.getItem('splat3_asset_mode') || 'local'; } catch (e) {}
+/* 资源固定走本地 assets（CDN 方案实测部分文件 404，暂不启用） */
+const ASSET_MODE = 'local';
 const ASSET_DIRS = {
   skill: 'skill-icons', gear: 'gear', brand: 'brand',
   weapon_flat: 'weapon-flat', weapon_type: 'weapon-type',
@@ -852,11 +889,11 @@ function T(zh) { return (window.I18N && I18N.lang !== 'zh') ? I18N.t(zh) : zh; }
 function stepBody(s){
   switch(s.t){
     case 'seed': return `${T('更新')} <b>${s.x||0}</b> ${T('次种子')}`;
-    case 'level': return `${s.d ? '<span>' + T('喝') + '</span>' + skillImg(s.d) + '<span> ' + T('饮料') + ' </span>' : ''}<span>${T('提升等级 到即将升级到')}</span> <b>${s.x||1}</b> <span>${T('级')}</span>`;
-    case 'drink': return `<span>${T('使用')}</span>${skillImg(s.d)}<span> ${T('饮料券 获得')}</span>${skillImg(s.g)}<span>${T('技能')}</span>`;
-    case 'chunk': return `<span>${T('使用')}</span>${skillImg(s.g)}<span> ${T('碎片 获得')}</span>${skillImg(s.g)}<span>${T('技能')}</span>`;
-    case 'chunk_replace': return `<span>${T('使用')}</span>${skillImg(s.g)}<span> ${T('碎片 替代')}</span>${skillImg(s.r)}<span>${T('技能')}</span>`;
-    case 'no_drink': return `<span>${T('不使用饮料券 获得')}</span>${skillImg(s.g)}<span>${T('技能')}</span>`;
+    case 'level': return `${s.d ? skillImg(s.d) + '<span> ' + T('饮料') + ' </span>' : ''}<span>${T('升级到')}</span> <b>${s.x||1}</b> <span>${T('级')}</span>`;
+    case 'drink': return `${skillImg(s.d)}<span> ${T('饮料 →')}</span>${skillImg(s.g)}`;
+    case 'chunk': return `${skillImg(s.g)}<span> ${T('碎片 →')}</span>${skillImg(s.g)}`;
+    case 'chunk_replace': return `${skillImg(s.g)}<span> ${T('替换 →')}</span>${skillImg(s.r)}`;
+    case 'no_drink': return `<span>${T('不喝饮料 →')}</span>${skillImg(s.g)}`;
     default: return `<span>${renderRichText(s.text || '')}</span>`;
   }
 }
@@ -923,7 +960,7 @@ function renderLib(){
     <div class="card card-clickable" data-act="edit" data-k="${g._k}">
       ${brandBadgeHtml(g)}
       <div class="top">
-        ${g.file ? `<img class="face" src="${img(g.file)}" title="${esc(window.I18N && I18N.lang !== 'zh' ? I18N.nGear(g.name) : g.name)}">` : ''}
+        ${gearImg(g)}
         <div>
           <div class="name">${esc(window.I18N && I18N.lang !== 'zh' ? I18N.nGear(g.name) : g.name)}</div>
           <div class="sub"><span class="slot">${g.slot||'—'}</span> ${drinkLabel(g.drink)}${g.target?' · '+esc(g.target):''}</div>
@@ -960,6 +997,29 @@ function slotColumnsHtml(list, renderCard) {
         ? '<div class="slotcolbody">' + buckets[k].map(renderCard).join('') + '</div>'
         : '<div class="emptyhint">—</div>') +
     '</section>').join('') + '</div>';
+}
+
+/* 装备图：优先用 GEAR_INDEX 里的权威文件名，存档里的 file 只作兜底 */
+let __gearFileById = null;
+function gearFileOf(g) {
+  if (!g) return '';
+  if (!__gearFileById) {
+    __gearFileById = {};
+    var idx = (typeof GEAR_INDEX !== 'undefined' && GEAR_INDEX) ? GEAR_INDEX : (window.GEAR_INDEX || []);
+    idx.forEach(function (x) { if (x && x.id) __gearFileById[x.id] = x.file; });
+  }
+  var byId = g.id && __gearFileById[g.id];
+  if (byId) return byId;
+  if (g.file) return g.file;
+  var idx2 = (typeof GEAR_INDEX !== 'undefined' && GEAR_INDEX) ? GEAR_INDEX : (window.GEAR_INDEX || []);
+  var byName = idx2.filter(function (x) { return x && x.name === g.name && x.slot === g.slot; })[0];
+  return byName ? byName.file : '';
+}
+function gearImg(g, cls) {
+  var f = gearFileOf(g);
+  if (!f) return '';
+  return '<img class="' + (cls || 'face') + '" src="' + img(f) + '" title="' +
+    esc(window.I18N && I18N.lang !== 'zh' ? I18N.nGear(g.name) : g.name) + '" alt="">';
 }
 
 /* 从装备库里查这件装备的品牌（待完成/已完成只存名字和部位） */
@@ -1013,6 +1073,30 @@ function levelBattles(x){
   if (!need) return 0;
   return Math.ceil(need / expPerMatch());
 }
+/* 同一步内多个装备的操作类型优先级：种子 → 碎片获得 → 碎片替换 → 升级 → 不喝饮料 → 喝饮料 → 其他 */
+const STEP_PRIORITY = { seed:0, chunk:1, chunk_replace:2, level:3, no_drink:4, drink:5, other:6 };
+
+function computeStepPlan(gears){
+  const ptr = new Map(gears.map(g => [g._k, 0]));
+  const plan = [];
+  for(let guard = 0; guard < 1000; guard++){
+    const heads = [];
+    gears.forEach(g => {
+      let i = ptr.get(g._k) || 0;
+      while(i < g.steps.length && stepDone(g.steps[i])) i++;
+      ptr.set(g._k, i);
+      if(i < g.steps.length) heads.push({ g, s: g.steps[i], i });
+    });
+    if(!heads.length) break;
+    let best = 99;
+    heads.forEach(h => { const p = STEP_PRIORITY[h.s.t] ?? 6; if(p < best) best = p; });
+    const group = heads.filter(h => (STEP_PRIORITY[h.s.t] ?? 6) === best);
+    plan.push({ type: group[0].s.t, items: group });
+    group.forEach(h => ptr.set(h.g._k, h.i + 1));
+  }
+  return plan;
+}
+
 function renderTodoStats(){
   var box = $('#todoStats');
   if(!box) return;
@@ -1115,19 +1199,13 @@ function renderTodo(){
           </div>`;
       })).join('');
   } else {
-    // 按步骤在各自装备里的位置分层：第 1 步全部排前面，第 2 步其次，同层按装备顺序
-    const rows = [];
-    gears.forEach(g => g.steps.forEach((s,i) => { if(!stepDone(s)) rows.push({g,s,i}); }));
-    if(!rows.length){ body.innerHTML = '<div class="emptyhint">没有待办</div>'; return; }
-    rows.sort((a,b) => a.i - b.i);
-    const layers = new Map();
-    rows.forEach(r => {
-      if(!layers.has(r.i)) layers.set(r.i, []);
-      layers.get(r.i).push(r);
-    });
-    html = [...layers.keys()].sort((a,b)=>a-b).map(k => todoLayoutBlock(
-      '第 ' + (k+1) + ' 步 <span class="cnt">' + layers.get(k).length + ' 项</span>',
-      layers.get(k),
+    // 动态调度：每轮取每件装备当前第一个未完成步骤，按操作优先级挑出最高优先级的那一类，
+    // 所有装备里当前可执行的同类操作合并为同一步；勾掉后重新计算，后续步骤自然前移。
+    const plan = computeStepPlan(gears);
+    if(!plan.length){ body.innerHTML = '<div class="emptyhint">没有待办</div>'; return; }
+    html = plan.map((planStep, idx) => todoLayoutBlock(
+      '第 ' + (idx+1) + ' 步 <span class="cnt">' + planStep.items.length + ' 项</span>',
+      planStep.items,
       function(r){
         return `<div class="row" data-gear="${r.g._k}">
             ${r.g.file ? `<img class="face" src="${img(r.g.file)}">` : ''}
@@ -1287,6 +1365,8 @@ $('#doneSearchClear').onclick = () => {
   $('#doneSearch').value = '';
   renderDone();
 };
+window.getDoneList = function(){ return DONE; };
+window.getGearList = function(){ return GEARS; };
 function renderDone(){
   const doneBtn = $('#btnDoneLayout');
   if(doneBtn) doneBtn.classList.toggle('on', S.doneLayout === 'columns');
@@ -1306,7 +1386,7 @@ function renderDone(){
     <div class="card card-clickable" data-act="editdone" data-k="${g._k}">
       ${brandBadgeHtml(g)}
       <div class="top">
-        ${g.file ? `<img class="face" src="${img(g.file)}" title="${esc(window.I18N && I18N.lang !== 'zh' ? I18N.nGear(g.name) : g.name)}">` : ''}
+        ${gearImg(g)}
         <div>
           <div class="name">${esc(window.I18N && I18N.lang !== 'zh' ? I18N.nGear(g.name) : g.name)}</div>
           <div class="sub"><span class="slot">${g.slot||'—'}</span> ${esc(g.target||'')}</div>
@@ -1445,6 +1525,7 @@ document.addEventListener('click', e => {
     S.libLayout = S.libLayout === 'columns' ? 'unified' : 'columns';
     renderLib(); return;
   }
+  if(e.target.closest('#btnSummary')){ openGearSummary(); return; }
   if(e.target.closest('#btnDoneLayout')){
     S.doneLayout = S.doneLayout === 'columns' ? 'unified' : 'columns';
     renderDone(); return;
@@ -1954,10 +2035,43 @@ $('#importFile').onchange = e => {
   r.readAsText(f, 'utf-8');
 };
 
+/* ---------------- 历史名称修正 ---------------- */
+/* 旧版本把「条石鲷队」写成了「条石鲷队伍」，改过数据源后 localStorage 里可能还留着旧值 */
+const NAME_FIXES = { '条石鲷队伍条纹制服': '条石鲷队条纹制服' };
+function migrateNames(){
+  var changed = 0;
+  var fix = function(str){
+    if(typeof str !== 'string') return str;
+    Object.keys(NAME_FIXES).forEach(function(old){
+      if(str.indexOf(old) >= 0){ str = str.split(old).join(NAME_FIXES[old]); changed++; }
+    });
+    return str;
+  };
+  try{
+    for(var i = 0; i < localStorage.length; i++){
+      var k = localStorage.key(i);
+      if(!k || k.indexOf('splat3_') !== 0) continue;
+      var v = localStorage.getItem(k);
+      if(!v || v.indexOf('条石鲷队伍') < 0) continue;
+      localStorage.setItem(k, fix(v));
+    }
+  }catch(e){}
+  /* 内存里的清单也顺手修正（file 字段单独修，避免名字已正确时漏掉） */
+  [GEARS, DONE].forEach(function(list){
+    (list || []).forEach(function(g){
+      if(!g) return;
+      if(g.name) g.name = fix(g.name);
+      if(g.file) g.file = fix(g.file);
+    });
+  });
+  if(changed) console.info('修正历史装备名 ' + changed + ' 处');
+}
+
 /* ---------------- 启动 ---------------- */
 rekey();
+migrateNames();
 if(!loadStore()){ rekey(); saveStore(); }   // 首次打开就把内置数据存起来，导出时才带得走
-else { rekey(); }
+else { rekey(); migrateNames(); saveStore(); }   // 存档读进来后再修一遍旧名称/旧文件名并回写
 document.querySelectorAll('.nav').forEach(x => x.classList.toggle('active', x.dataset.view === S.view));
 document.querySelectorAll('.view').forEach(x => x.classList.toggle('active', x.id === 'view-' + S.view));
 loadMemo();
@@ -1973,6 +2087,8 @@ if(location.hash === '#add') setTimeout(openPicker, 150);
 <script>try{window.GEAR_DATA&&GEAR_DATA.ensureBaked();}catch(e){}</script>
 <script src="personal/seedkey.js" onerror="window.__noSeedKey=1"></script>
 <script src="data/seedkey.js"></script>
+<script src="data/summary-custom.js?v=1"></script>
+<script src="data/summary.js?v=1"></script>
 <script src="data/calc.js?v=4"></script>
 <script src="data/settings.js?v=4"></script>
 <script src="data/gearlib.js?v=4"></script>

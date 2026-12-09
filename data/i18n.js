@@ -1,6 +1,11 @@
 /* 界面文本双语词典：中文 → 英文。渲染后由 applyLang() 遍历文本节点替换。 */
 (function () {
   var EN = {
+    '升级到': 'level up to',
+    '碎片 →': 'chunk →',
+    '饮料 →': 'drink →',
+    '替换 →': 'replace →',
+    '不喝饮料 →': 'no ticket →',
     '排除已完成装备': 'Exclude completed gear',
     '一次操作': 'one operation',
     '所需对局估算': 'Estimated matches',
