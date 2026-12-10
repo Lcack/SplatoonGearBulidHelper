@@ -105,6 +105,8 @@ button.ghost{background:transparent}
 .tabs{display:flex;gap:8px;margin-bottom:14px}
 .tab{padding:7px 14px;border-radius:8px;background:var(--panel);border:1px solid var(--border);
   cursor:pointer;color:var(--muted)}
+.ghost.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.ghost.on:hover{background:var(--accent);border-color:var(--accent);color:#fff}
 .tab.on{background:var(--accent2);border-color:var(--accent2);color:#fff}
 .block{margin-bottom:20px}
 .block h3{font-size:14px;margin:0 0 8px;color:var(--accent);display:flex;gap:8px;align-items:center}
@@ -174,6 +176,10 @@ details.todocol[open] summary:before{content:'▾ '}
 .sre-row select{flex:1;min-width:120px;background:var(--panel2);color:var(--text);
   border:1px solid var(--border);border-radius:8px;padding:5px 8px;font-size:12.5px}
 .sre-foot{display:flex;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid var(--border)}
+.sum-gear.sum-gear-done{border-color:rgba(120,190,255,.75);box-shadow:0 0 0 1px rgba(120,190,255,.25) inset}
+.sum-gear.sum-gear-todo{border-color:rgba(255,185,80,.8);box-shadow:0 0 0 1px rgba(255,185,80,.25) inset}
+.sum-legend{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:12px;
+  border-top:1px solid var(--border);font-size:12px;color:var(--muted)}
 .sum-wrap{padding:12px 16px 18px;overflow:auto;max-height:calc(88vh - 54px)}
 .sum-fold{border:1px solid var(--border);border-radius:10px;margin-bottom:10px;background:var(--panel2)}
 .sum-fold>summary{cursor:pointer;padding:9px 12px;font-size:13px;list-style:none;display:flex;align-items:center;gap:6px}
@@ -536,11 +542,16 @@ html[lang="en"] .ba-rowlabel{min-width:46px;width:auto}
           <input type="text" id="search" placeholder="搜索装备名…" style="width:180px">
           <button class="ghost" id="btnClearFilter">清空筛选</button>
           <button class="primary" id="btnAdd">+ 录入装备</button>
+          <button class="primary" id="btnLibSummary">装备汇总</button>
         </div>
         <div class="frow">
           <div class="grp grow" id="skillFilter"><label>技能</label></div>
         </div>
+        <div class="frow">
+          <div class="grp grow" id="libDrinkFilter"><label>饮料</label></div>
+        </div>
       </div>
+      <div id="libStats"></div>
       <div class="grid" id="libGrid"></div>
     </section>
 
@@ -801,7 +812,7 @@ const BODY_ONLY = ['SquidMoveSpatter_Reduction','DeathMarking','ThermalInk','Exo
 const FEET_ONLY = ['SuperJumpSign_Hide','SomersaultLanding','ObjectEffect_Up'];
 const MAIN_ONLY = [...HEAD_ONLY, ...BODY_ONLY, ...FEET_ONLY];
 const ALL_POOL = SKILLS.map(s => s[0]);
-const SUB_POOL = ALL_POOL.filter(id => !MAIN_ONLY.includes(id));
+const SUB_POOL = ALL_POOL.filter(id => id !== 'Unknown' && !MAIN_ONLY.includes(id));
 function mainPool(slot){
   if(slot === '头') return ALL_POOL.filter(id => !BODY_ONLY.includes(id) && !FEET_ONLY.includes(id));
   if(slot === '身') return ALL_POOL.filter(id => !HEAD_ONLY.includes(id) && !FEET_ONLY.includes(id));
@@ -823,7 +834,7 @@ DONE.forEach(d => { if(!d.plan) d.plan = {main:d.main, subs:d.subs}; });
 /* ---------------- 状态 ---------------- */
 const S = {
   view: (location.hash.replace('#','') || 'gearlib'),
-  libSlots:new Set(), libSkills:new Set(), search:'', libLayout:'unified',
+  libSlots:new Set(), libSkills:new Set(), libDrinks:new Set(), search:'', libLayout:'unified',
   todoTab:'drink', todoLayout:'unified', todoDrinks:new Set(),
   doneSlots:new Set(), doneSkills:new Set(), doneSearch:'', doneLayout:'unified', circles:[2,2,2,2],
   editing:null,   // {mode:'new'|'edit', gear, targetList}
@@ -938,6 +949,16 @@ function libFiltered(){
   return GEARS.filter(g => {
     if(S.libSlots.size && !S.libSlots.has(g.slot)) return false;
     if(S.search && !g.name.toLowerCase().includes(S.search.toLowerCase())) return false;
+    if(S.libDrinks.size){
+      var sel = [...S.libDrinks];
+      var hit = S.libDrinks.has(g.drink);
+      /* 选的是具体饮料时，多饮料装备也算符合（它的步骤里可能包含这瓶） */
+      if(!hit && g.drink === 'multi'){
+        var want = sel.filter(function(x){ return x !== 'none' && x !== 'multi'; });
+        if(want.length && (g.steps || []).some(function(st){ return st.d && want.indexOf(st.d) >= 0; })) hit = true;
+      }
+      if(!hit) return false;
+    }
     if(S.libSkills.size){
       const ids = new Set([g.plan && g.plan.main, ...((g.plan&&g.plan.subs)||[]),
                            ...g.steps.flatMap(s=>[s.g,s.d,s.r])].filter(Boolean));
@@ -946,14 +967,88 @@ function libFiltered(){
     return true;
   });
 }
+
+/* 待完成装备：按部位统计还需要多少局（仅当分块 + 只选一种饮料时显示） */
+
+/* 待完成装备的饮料筛选 */
+function renderLibDrinkChips(){
+  var el = $('#libDrinkFilter');
+  if(!el) return;
+  el.querySelectorAll('.chip').forEach(function(c){ c.remove(); });
+  var kinds = [];
+  GEARS.forEach(function(g){ if(g.drink && kinds.indexOf(g.drink) < 0) kinds.push(g.drink); });
+  var en = window.I18N && I18N.lang !== 'zh';
+  kinds.forEach(function(d){
+    var label, icon = '';
+    if(d === 'none'){ label = en ? 'No ticket' : '无饮料'; }
+    else if(d === 'multi'){ label = en ? 'Multiple' : '多饮料'; }
+    else { label = (window.I18N && I18N.skill(d)) || (SK[d] ? SK[d].short : d); icon = SK[d] ? SK[d].src : ''; }
+    el.insertAdjacentHTML('beforeend',
+      chipHtml(label, S.libDrinks.has(d), 'data-libdrink="' + d + '"', icon));
+  });
+}
+
+function renderLibStats(list){
+  var box = $('#libStats');
+  if(!box) return;
+  box.innerHTML = '';
+  if(S.libLayout !== 'columns') return;
+  /* 只认一瓶饮料：优先用筛选里选中的那瓶；没选就要求列表只有一种 */
+  var only = null;
+  if(S.libDrinks.size === 1){
+    var p0 = [...S.libDrinks][0];
+    if(p0 !== 'none' && p0 !== 'multi') only = p0;
+  }
+  if(!only){
+    var kinds = {};
+    list.forEach(function(g){ if(g.drink) kinds[g.drink] = 1; });
+    var ks = Object.keys(kinds);
+    if(ks.length !== 1) return;
+    only = (ks[0] === 'none' || ks[0] === 'multi') ? null : ks[0];
+    if(!only && ks[0] === 'none'){
+      /* 全是「无饮料」装备时，仍然按不喝饮料的步骤统计 */
+      only = '';
+    } else if(!only) return;
+  }
+  var _en = window.I18N && I18N.lang !== 'zh';
+  var bySlot = { '头': { total: 0 }, '身': { total: 0 }, '脚': { total: 0 } };
+  list.forEach(function(g){
+    var slot = g.slot || '';
+    if(!bySlot[slot]) return;
+    (g.steps || []).forEach(function(st){
+      if(stepDone(st)) return;
+      var n = 0;
+      if(st.t === 'drink'){
+        /* 只看这瓶饮料的操作，多饮料装备里其它饮料的步骤不计入 */
+        if(only ? st.d === only : !st.d) n = 1;
+      } else if(st.t === 'level' && st.d){
+        if(only ? st.d === only : false) n = levelBattles(st.x);
+      }
+      if(n > 0) bySlot[slot].total += n;
+    });
+  });
+  var cols = ['头','身','脚'].map(function(k){
+    var label = _en ? ({'头':'Head','身':'Body','脚':'Shoes'}[k] || k) : k;
+    return '<div class="statscard" style="flex:1"><div class="k">' + label + '</div>' +
+      '<div class="v">' + (_en ? ('~' + bySlot[k].total + ' matches') : ('约需 ' + bySlot[k].total + ' 局')) + '</div></div>';
+  }).join('');
+  box.innerHTML = '<div class="block" style="margin-bottom:12px"><div style="display:flex;gap:10px">' + cols + '</div></div>';
+}
+
 function renderLib(){
   const libBtn = $('#btnLibLayout');
-  if(libBtn) libBtn.classList.toggle('on', S.libLayout === 'columns');
+  if(libBtn){
+    const on = S.libLayout === 'columns';
+    libBtn.classList.toggle('on', on);
+    libBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
   renderSlotChips($('#slotFilter'), S.libSlots, 'slot');
   renderSkillChips($('#skillFilter'), S.libSkills, 'skill');
+  renderLibDrinkChips();
   const list = libFiltered();
   $('#libCount').textContent = (window.I18N && I18N.lang !== 'zh')
     ? `${GEARS.length} items` : `共 ${GEARS.length} 件`;
+  renderLibStats(list);
   const grid = $('#libGrid');
   if(!list.length){ grid.innerHTML = '<div class="emptyhint">没有符合条件的装备</div>'; return; }
   const cardLib = g => `
@@ -1015,6 +1110,7 @@ function gearFileOf(g) {
   var byName = idx2.filter(function (x) { return x && x.name === g.name && x.slot === g.slot; })[0];
   return byName ? byName.file : '';
 }
+window.gearFileOf = gearFileOf;
 function gearImg(g, cls) {
   var f = gearFileOf(g);
   if (!f) return '';
@@ -1369,7 +1465,11 @@ window.getDoneList = function(){ return DONE; };
 window.getGearList = function(){ return GEARS; };
 function renderDone(){
   const doneBtn = $('#btnDoneLayout');
-  if(doneBtn) doneBtn.classList.toggle('on', S.doneLayout === 'columns');
+  if(doneBtn){
+    const on2 = S.doneLayout === 'columns';
+    doneBtn.classList.toggle('on', on2);
+    doneBtn.setAttribute('aria-pressed', on2 ? 'true' : 'false');
+  }
   const dc = $('#doneCount');
   if(dc) dc.textContent = (window.I18N && I18N.lang !== 'zh') ? `${DONE.length} items` : `共 ${DONE.length} 件`;
   renderSlotChips($('#doneSlotFilter'), S.doneSlots, 'dslot');
@@ -1506,9 +1606,10 @@ function render(){
 document.addEventListener('click', e => {
   const chip = e.target.closest('.chip');
   if(chip){
-    const key = chip.dataset.slot || chip.dataset.skill || chip.dataset.dslot ||
+    const key = chip.dataset.slot || chip.dataset.skill || chip.dataset.libdrink || chip.dataset.dslot ||
                 chip.dataset.dskill || chip.dataset.drink;
     const set = chip.dataset.slot ? S.libSlots : chip.dataset.skill ? S.libSkills :
+                chip.dataset.libdrink ? S.libDrinks :
                 chip.dataset.dslot ? S.doneSlots : chip.dataset.dskill ? S.doneSkills :
                 chip.dataset.drink ? S.todoDrinks : null;
     if(set){ set.has(key) ? set.delete(key) : set.add(key); render(); }
@@ -1526,6 +1627,7 @@ document.addEventListener('click', e => {
     renderLib(); return;
   }
   if(e.target.closest('#btnSummary')){ openGearSummary(); return; }
+  if(e.target.closest('#btnLibSummary')){ openGearSummary(); return; }
   if(e.target.closest('#btnDoneLayout')){
     S.doneLayout = S.doneLayout === 'columns' ? 'unified' : 'columns';
     renderDone(); return;
@@ -1621,7 +1723,7 @@ document.addEventListener('change', e => {
   saveStore();
 });
 $('#search').oninput = e => { S.search = e.target.value.trim(); renderLib(); };
-$('#btnClearFilter').onclick = () => { S.libSlots.clear(); S.libSkills.clear(); S.search=''; $('#search').value=''; render(); };
+$('#btnClearFilter').onclick = () => { S.libSlots.clear(); S.libSkills.clear(); S.libDrinks.clear(); S.search=''; $('#search').value=''; render(); };
 $('#btnCircleClear').onclick = () => { S.circles = [2,2,2,2]; render(); };
 
 /* ---------------- 录入 / 编辑弹窗 ---------------- */

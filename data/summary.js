@@ -31,15 +31,24 @@
   }
   function gearCell(g) {
     var nm = (window.I18N && I18N.lang !== 'zh' && window.I18N.nGear) ? I18N.nGear(g.name) : g.name;
-    return '<span class="sum-gear">' +
-      (g.file ? '<img src="' + img(g.file) + '">' : '') +
+    var cls = g._state === 'todo' ? ' sum-gear-todo' : ' sum-gear-done';
+    var file = (window.gearFileOf ? window.gearFileOf(g) : g.file);
+    return '<span class="sum-gear' + cls + '">' +
+      (file ? '<img src="' + img(file) + '">' : '') +
       '<span>' + esc(nm) + '</span></span>';
   }
 
   /* 分类：1.3 / 1.2 / 0.3 / 0.2 / other */
+  function mainOf(g) {
+    return g.main || (g.plan && g.plan.main) || '';
+  }
+  function subsOf(g) {
+    var raw = g.subs || (g.plan && g.plan.subs) || [];
+    return raw.filter(Boolean);
+  }
   function classify(g) {
-    var main = g.main || '';
-    var subs = (g.subs || []).filter(Boolean);
+    var main = mainOf(g);
+    var subs = subsOf(g);
     var counts = {};
     subs.forEach(function (x) { counts[x] = (counts[x] || 0) + 1; });
     var top = '', n = 0;
@@ -55,8 +64,8 @@
 
   /* 1.2 / 0.2：主技能（或重复技能）+ 剩余杂项技能 */
   function pairOf(g, kind) {
-    var main = g.main || '';
-    var subs = (g.subs || []).filter(Boolean);
+    var main = mainOf(g);
+    var subs = subsOf(g);
     var counts = {};
     subs.forEach(function (x) { counts[x] = (counts[x] || 0) + 1; });
     var top = '', n = 0;
@@ -90,9 +99,11 @@
     var rows = {};
     SUB_POOL.forEach(function (k) { rows[k] = {}; });
     list.forEach(function (g) {
-      var k = g.main || '';
+      var k = mainOf(g);
+      if (!k) return;
       if (!rows[k]) rows[k] = {};
-      rows[k][g.slot] = g;
+      /* 同部位可能有多件，合并成数组而不是互相覆盖 */
+      (rows[k][g.slot] = rows[k][g.slot] || []).push(g);
     });
     var keys = Object.keys(rows).sort(function (a, b) { return orderIndex(a) - orderIndex(b); });
     var html = '<table class="sum-table sum-matrix"><colgroup><col class="col-skill">' +
@@ -101,7 +112,8 @@
     keys.forEach(function (k) {
       html += '<tr><td class="sum-skillcell">' + skillIcon(k, 22) + '</td>';
       SLOTS.forEach(function (s) {
-        html += '<td>' + (rows[k][s] ? gearCell(rows[k][s]) : '') + '</td>';
+        var arr = rows[k][s] || [];
+        html += '<td>' + arr.map(gearCell).join('') + '</td>';
       });
       html += '</tr>';
     });
@@ -156,7 +168,7 @@
       }
       if (kind === '0.2') {
         /* 这两类主技能是任意的，单列出来才看得出是哪一个 */
-        var mainSkill = G2.items.length ? G2.items[0].main : '';
+        var mainSkill = G2.items.length ? mainOf(G2.items[0]) : '';
         if (mainSkill) head += '<span class="sum-plus">+</span><span class="sum-tag">1.0</span>' + skillIcon(mainSkill, 20);
       }
       var bySlot = { '头': [], '身': [], '脚': [] };
@@ -287,9 +299,11 @@
   window.openGearSummary = function () {
     var old = document.getElementById('sumOverlay');
     if (old) old.remove();
-    var done = (window.getDoneList ? getDoneList() : []);
+    var done = (window.getDoneList ? getDoneList() : []).map(function (g) { return (g._state = 'done', g); });
+    var pending = (window.getGearList ? getGearList() : []).map(function (g) { return (g._state = 'todo', g); });
+    var all = done.concat(pending);
     var buckets = { '1.3': [], '1.2': [], '0.3': [], '0.2': [], other: [] };
-    done.forEach(function (g) { buckets[classify(g)].push(g); });
+    all.forEach(function (g) { buckets[classify(g)].push(g); });
 
     var label = function (k, desc) {
       return '<b>' + k + '</b> <span class="cnt">' + buckets[k].length + '</span>' +
@@ -311,9 +325,16 @@
     overlay.id = 'sumOverlay';
     overlay.innerHTML = '<div class="rawbox" style="width:min(1100px,96vw);max-height:88vh">' +
       '<div class="rawhead"><b>' + (en() ? 'Gear Summary' : '装备汇总') + '</b>' +
-      '<span class="hint" style="margin-left:8px">' + done.length + (en() ? ' items' : ' 件') + '</span>' +
+      '<span class="hint" style="margin-left:8px">' +
+        (en() ? (pending.length + ' pending · ' + done.length + ' done')
+              : ('待完成 ' + pending.length + ' · 已完成 ' + done.length)) + '</span>' +
       '<button class="ghost" id="sumClose" style="margin-left:auto">' + (en() ? 'Close' : '关闭') + '</button></div>' +
-      '<div class="sum-wrap">' + body + '</div></div>';
+      '<div class="sum-wrap">' + body +
+      '<div class="sum-legend"><span class="sum-gear sum-gear-done"><span>' +
+      (en() ? 'Done' : '已完成') + '</span></span><span class="sum-gear sum-gear-todo"><span>' +
+      (en() ? 'Pending' : '待完成') + '</span></span>' +
+      '<span class="hint">' + (en() ? 'border colour marks the state' : '边框颜色表示装备状态') + '</span></div>' +
+      '</div></div>';
     document.body.appendChild(overlay);
     var rerender = function () {
       overlay.remove();

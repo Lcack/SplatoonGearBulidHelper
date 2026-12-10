@@ -1,13 +1,14 @@
 <!doctype html><meta charset="utf-8">
-<iframe id="f" src="index.html#done" style="width:1400px;height:860px;border:0"></iframe>
+<iframe id="f" src="index.html#library" style="width:1450px;height:880px;border:0"></iframe>
 <script>
 setTimeout(function(){
   var d = document.getElementById('f').contentWindow.document;
-  d.querySelector('#btnSummary').click();
+  d.querySelector('#btnLibSummary').click();
   setTimeout(function(){
-    var folds = d.querySelectorAll('.sum-fold');
-    folds[3].open = true; folds[4].open = true;
-    var box = d.querySelector('.rawbox'); if (box) box.style.maxHeight = '820px';
-  }, 600);
-}, 4000);
+    var ov = d.querySelector('#sumOverlay');
+    ov.querySelectorAll('.sum-fold')[0].open = true;
+    var box = ov.querySelector('.rawbox'); if (box) box.style.maxHeight = '830px';
+    var wrap = ov.querySelector('.sum-wrap'); if (wrap) wrap.scrollTop = 300;
+  }, 700);
+}, 4200);
 </script>
