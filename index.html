@@ -1783,13 +1783,21 @@ document.addEventListener('click', e => {
   if(insBtn){
     const wrap = insBtn.closest('.paramwrap');
     const inp = wrap.querySelector('.pText');
-    const sid = wrap.querySelector('.pG').value;
-    if(sid && inp){
-      const token = '{{' + sid + '}}';
-      const pos = inp.selectionStart == null ? inp.value.length : inp.selectionStart;
-      inp.value = inp.value.slice(0, pos) + token + inp.value.slice(pos);
-      inp.focus();
-      inp.selectionStart = inp.selectionEnd = pos + token.length;
+    if(!inp) return;
+    const rows = [
+      { ids: SUB_POOL },
+      { groups: MAIN_GROUPS.map(function (gp) { return { ids: gp.ids }; }) }
+    ];
+    if(window.inlineSkillBar){
+      var bar = window.inlineSkillBar(insBtn, rows, function (sid) {
+        if(!sid) return;
+        var token = '{{' + sid + '}}';
+        var pos = inp.selectionStart == null ? inp.value.length : inp.selectionStart;
+        inp.value = inp.value.slice(0, pos) + token + inp.value.slice(pos);
+        inp.focus();
+        inp.selectionStart = inp.selectionEnd = pos + token.length;
+        if(bar) bar.remove();
+      });
     }
     return;
   }
@@ -1942,8 +1950,7 @@ function paramsHtml(t, edit, g){
     return `不用券 → ${skillSelect(edit ? (edit.g||'') : nextSub, 'pG', SUB_POOL)}`;
   if(t === 'other')
     return `<input type="text" class="pText" value="${esc(edit ? (edit.text||'') : '')}" placeholder="写点描述，比如 洗掉主技能" style="flex:1;min-width:170px">
-      ${skillSelect('', 'pG', SUB_POOL)}
-      <button class="ghost btnInsertSkill" type="button">插入技能图</button>`;
+      <button class="ghost btnInsertSkill" type="button">添加技能图片</button>`;
   return '';
 }
 
@@ -2121,6 +2128,21 @@ $('#btnDelete').onclick = () => {
 };
 
 $('#btnSave').onclick = () => {
+  /* 有正在编辑的步骤时，先把这一行未提交的改动落下来 */
+  if(S.editing && S.editing.stepEdit >= 0){
+    const row = document.querySelector('.edstepline.editing');
+    if(row){
+      const idx = S.editing.stepEdit;
+      const t = row.querySelector('.etType') ? row.querySelector('.etType').value : null;
+      let st = null;
+      try { st = t ? collectParams(row.querySelector('.paramwrap'), t) : null; } catch(err) { st = null; }
+      if(st){
+        st.ok = (S.editing.gear.steps[idx] || {}).ok || 0;
+        S.editing.gear.steps[idx] = st;
+      }
+      S.editing.stepEdit = -1;
+    }
+  }
   const {mode, gear:g} = S.editing;
   const sels = $('#planRow').querySelectorAll('select');
   const vals = [...sels].map(s => s.value);

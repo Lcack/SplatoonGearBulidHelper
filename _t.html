@@ -1,25 +1,43 @@
 <!doctype html><meta charset="utf-8">
-<iframe id="a" src="index.html#calc-seed" style="width:1400px;height:520px;border:0"></iframe>
+<iframe id="a" src="index.html#library" style="width:1300px;height:700px;border:0"></iframe>
 <pre id="out" style="background:#111;color:#0f0;padding:8px;font-size:12px"></pre>
 <script>
 setTimeout(function(){
   var d = document.getElementById('a').contentWindow.document;
   var out = '';
-  // 1. 先选一件装备
-  var inp = d.querySelector('#csGearSearch');
-  if (inp) {
-    inp.value = '山核桃';
-    inp.dispatchEvent(new Event('input'));
-  }
+  var card = d.querySelector('#libGrid .card');
+  if (card) card.click();
   setTimeout(function(){
-    var items = d.querySelectorAll('.gsearch-item');
-    if (items.length) items[0].click();
+    var modal = d.querySelector('#modal.on');
+    out += 'modal=' + (modal ? 'ok' : 'missing') + '\n';
+    // 点某一步的铅笔进入编辑
+    var pen = d.querySelector('.edstepline .pen');
+    if (pen) pen.click();
     setTimeout(function(){
-      var saved = localStorage.getItem('splat3_seed_ui');
-      out += 'saved ui = ' + (saved || 'null') + '\n';
-      out += 'search框 = ' + (d.querySelector('#csGearSearch') || {}).value + '\n';
-      document.getElementById('out').textContent = out;
-    }, 500);
-  }, 400);
-}, 5000);
+      var row = d.querySelector('.edstepline.editing');
+      out += 'editing row=' + (row ? 'ok' : 'missing') + '\n';
+      // 切类型到「其他」
+      var sel = row && row.querySelector('.etType');
+      if (sel) {
+        sel.value = 'other';
+        sel.dispatchEvent(new Event('change', {bubbles:true}));
+      }
+      setTimeout(function(){
+        var btn = d.querySelector('.edstepline.editing .btnInsertSkill');
+        out += 'insert btn=' + (btn ? 'ok' : 'missing') + '\n';
+        if (btn) {
+          btn.click();
+          setTimeout(function(){
+            var bar = d.querySelector('.inline-skillbar');
+            out += 'bar rows=' + (bar ? bar.querySelectorAll('.sp-row').length : -1) +
+                   ' cells=' + (bar ? bar.querySelectorAll('.sp-cell').length : -1) + '\n';
+            document.getElementById('out').textContent = out;
+          }, 300);
+        } else {
+          document.getElementById('out').textContent = out;
+        }
+      }, 350);
+    }, 350);
+  }, 500);
+}, 5500);
 </script>
