@@ -1494,10 +1494,34 @@
     return GEAR_FILE_MAP[cn + ':' + name] || GEAR_FILE_MAP[slot + ':' + name] || null;
   }
 
+  /* 种子预测的界面状态：切页面回来时保持原样 */
+  var SEED_UI_KEY = 'splat3_seed_ui';
+  function saveSeedUi() {
+    try {
+      var ui = {
+        gearKey: $('#csGear') ? $('#csGear').value : '',
+        seed: $('#csSeed') ? $('#csSeed').value : '',
+        start: $('#csStart') ? $('#csStart').value : '0',
+        slots: $('#csSlots') ? $('#csSlots').value : '10',
+        tab: seedTab || 'list'
+      };
+      localStorage.setItem(SEED_UI_KEY, JSON.stringify(ui));
+    } catch (e) {}
+  }
+  function loadSeedUi() {
+    try {
+      var raw = localStorage.getItem(SEED_UI_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
+
   function renderCsGearImg(c) {
     var el = $('#csGearImg');
     if (!el) return;
-    if (!c) { el.innerHTML = ''; return; }
+    if (!c) {
+      el.innerHTML = '<span class="cs-gearimg-ph">?</span>';
+      return;
+    }
     var g = null;
     if (window.GEAR_DATA) {
       var db = window.GEAR_DATA.load();
@@ -1515,6 +1539,27 @@
     el.innerHTML = file
       ? '<img src="' + img(file) + '" alt="">'
       : '<span class="cs-gearimg-ph">?</span>';
+
+    renderCsGearSkills(g);
+  }
+
+  /* 装备当前技能构成：一个大圆 + 三个小圆，只做展示 */
+  function renderCsGearSkills(g) {
+    var box = $('#csGearSkills');
+    if (!box) return;
+    if (!g) { box.innerHTML = ''; return; }
+    var main = g.main || '';
+    /* 和装备库一致：数据里有几个副技能槽就显示几个，问号表示该孔未解锁 */
+    var subs = (g.subs || []).slice(0, 3);
+    var cir = function (id, big) {
+      var key = (id && G.skills[id] && id !== 'Unknown') ? id : 'Unknown';
+      var nm = (window.I18N && I18N.skill(id)) ||
+        (G.skills[id] && (G.skills[id].name || G.skills[id].short)) || '';
+      return '<span class="cs-cir' + (big ? ' big' : '') + '" title="' +
+        esc(nm || (window.I18N && I18N.lang !== 'zh' ? 'Not unlocked' : '未解锁')) + '">' +
+        '<img src="' + assetUrl('skill', key + '.png') + '"></span>';
+    };
+    box.innerHTML = cir(main, true) + subs.map(function (x) { return cir(x, false); }).join('');
   }
 
   function renderDrinkChips() {
@@ -1569,11 +1614,14 @@
 
   function switchSeedTab(t, applyDefault) {
     seedTab = t;
+    saveSeedUi();
     /* 起始槽位 / 技能槽数量只对「显示所有结果」和「时间线」有意义 */
     var sw = $('#csStartWrap'), sl = $('#csSlotsWrap');
     var hide = (t === 'plan');
     if (sw) sw.style.display = hide ? 'none' : '';
     if (sl) sl.style.display = hide ? 'none' : '';
+    var goBtn = $('#csGo');
+    if (goBtn) goBtn.style.display = hide ? 'none' : '';
     $$('#csTabs .tab').forEach(function (x) { x.classList.remove('on'); });
     $$('#csTabs .tab').forEach(function (x) { if (x.dataset.stab === t) x.classList.add('on'); });
     var out = $('#csOut');
@@ -1665,13 +1713,15 @@
       return v;
     }
 
+    /* 同等代价下的优先顺序：
+       更新种子次数少 → 使用的饮料种类少 → 饮料券张数少 → 碎片次数少 */
     function better(a, b) {
       if (!b) return true;
       if (a.cost !== b.cost) return a.cost < b.cost;
-      /* 同等代价下：先看能不能一发抽中（命中多 = 碎片少），再看喝饮料次数 */
-      if (a.hits !== b.hits) return a.hits > b.hits;
-      if (a.chunks !== b.chunks) return a.chunks < b.chunks;
-      if (a.drinks !== b.drinks) return a.drinks < b.drinks;
+      if ((a.advance || 0) !== (b.advance || 0)) return (a.advance || 0) < (b.advance || 0);
+      if ((a.drinkKinds || 0) !== (b.drinkKinds || 0)) return (a.drinkKinds || 0) < (b.drinkKinds || 0);
+      if ((a.drinks || 0) !== (b.drinks || 0)) return (a.drinks || 0) < (b.drinks || 0);
+      if ((a.chunks || 0) !== (b.chunks || 0)) return (a.chunks || 0) < (b.chunks || 0);
       return false;
     }
 
@@ -1681,9 +1731,25 @@
     function dfs(i, s, adv, cost, drinks, chunks, hits, matched, added) {
       if (i >= need) {
         if (!hits) return;
+        var kinds = {}, drinkCount = {}, fragUsed = {}, fragTotal = 0;
+        for (var si = 0; si < steps.length; si++) {
+          var sx = steps[si];
+          if (sx.t === 'draw' && sx.drink) {
+            kinds[sx.drink] = 1;
+            drinkCount[sx.drink] = (drinkCount[sx.drink] || 0) + 1;
+          } else if (sx.t === 'chunk' || sx.t === 'chunk_replace') {
+            /* 碎片消耗：第 1 次 10 个，第 2 次 20 个，以此类推 */
+            var had0 = baseCount[sx.skill] || 0;
+            fragTotal += 10 * (had0 + (fragUsed[sx.skill] || 0) + 1);
+            fragUsed[sx.skill] = (fragUsed[sx.skill] || 0) + 1;
+          }
+        }
         var rec = {
           advance: adv, seedAfter: null, steps: steps.slice(),
-          cost: cost, drinks: drinks, chunks: chunks, hits: hits
+          cost: cost, drinks: drinks, chunks: chunks, hits: hits,
+          drinkKinds: Object.keys(kinds).length,
+          drinkCount: drinkCount,
+          fragments: fragTotal
         };
         if (better(rec, best)) best = rec;
         return;
@@ -1804,6 +1870,60 @@
       '<img src="' + assetUrl('skill', key + '.png') + '"></button>';
   }
 
+  /* 还原缓存结果后重新绑定「带入预测 / 展开详情 / 加入待完成」等事件 */
+  function restoreFilterHandlers() {
+    $$('#flOut .fl-name').forEach(function (el) {
+      el.style.cursor = 'pointer';
+      if (el.dataset.bound) return;
+      el.dataset.bound = '1';
+      el.addEventListener('click', function () {
+        var tr = el.closest('tr');
+        var idx = tr.dataset.fi;
+        var d = document.querySelector('.fl-detail[data-fd="' + idx + '"]');
+        if (d) d.style.display = d.style.display === 'none' ? '' : 'none';
+      });
+    });
+    $$('#flOut button[data-use2]').forEach(function (b) {
+      if (b.dataset.bound) return;
+      b.dataset.bound = '1';
+      b.addEventListener('click', function () {
+        var r = filterState.lastShown && filterState.lastShown[+b.dataset.use2];
+        if (!r) return;
+        switchSeedMode('predict');
+        var sel = $('#csGear');
+        if (sel) {
+          for (var i = 0; i < sel.options.length; i++) {
+            if (sel.options[i].value === r.gear.slot + ':' + r.gear.name) { sel.value = sel.options[i].value; break; }
+          }
+          var c2 = gearChoices().filter(function (x) { return x.key === sel.value; })[0];
+          if (c2) {
+            if ($('#csGearSearch')) {
+              $('#csGearSearch').value = (window.I18N && I18N.lang !== 'zh') ? I18N.nGear(c2.label) : c2.label;
+            }
+            renderCsGearImg(c2);
+          }
+        }
+        var inp = $('#csSeed');
+        if (inp) inp.value = '0x' + r.gear.seed.toString(16).toUpperCase();
+        var st = $('#csStart');
+        if (st) st.value = r.advance || 0;
+        var used = {};
+        (r.steps || []).forEach(function (st2) { if (st2.t === 'draw' && st2.drink) used[st2.drink] = 1; });
+        setSeedDrinks(Object.keys(used));
+        saveSeedUi();
+        switchSeedTab('list');
+      });
+    });
+    $$('#flOut button[data-addtodo]').forEach(function (b) {
+      if (b.dataset.bound) return;
+      b.dataset.bound = '1';
+      b.addEventListener('click', function () {
+        var r = filterState.lastShown && filterState.lastShown[+b.dataset.addtodo];
+        if (r) showAddTodoDialog(r);
+      });
+    });
+  }
+
   function renderFilter() {
     var el = $('#csFilter');
     if (!el) return;
@@ -1893,6 +2013,15 @@
         });
       });
     });
+
+    /* 切页面回来时还原上次的筛选结果 */
+    if (filterState.lastHtml) {
+      var outEl = $('#flOut');
+      if (outEl) {
+        outEl.innerHTML = filterState.lastHtml;
+        restoreFilterHandlers();
+      }
+    }
 
     $$('.drinkchip').forEach(function (chip) {
       chip.addEventListener('click', function () {
@@ -2005,7 +2134,11 @@
       });
       best = Object.keys(byKey).map(function (k) { return byKey[k]; });
       best.sort(function (a, b) {
-        return (a.cost || 0) - (b.cost || 0) || (a.chunks || 0) - (b.chunks || 0);
+        return (a.cost || 0) - (b.cost || 0)
+          || (a.advance || 0) - (b.advance || 0)
+          || (a.drinkKinds || 0) - (b.drinkKinds || 0)
+          || (a.drinks || 0) - (b.drinks || 0)
+          || (a.chunks || 0) - (b.chunks || 0);
       });
     } else {
       // 只限主技能
@@ -2018,6 +2151,7 @@
       return;
     }
     var shown = best.slice(0, n);
+    filterState.lastShown = shown;
     function gearImg(g) {
       var slotCn2 = ({ head: '头', clothes: '身', shoes: '脚' })[g.slot];
       var file = null;
@@ -2029,14 +2163,13 @@
       return file ? '<img class="fl-gearimg" src="' + img(file) + '">'
         : '<span class="fl-gearimg ph">?</span>';
     }
-    $('#flOut').innerHTML =
-      '<div class="calc-note">' +
+    var __flHtml = ('<div class="calc-note">' +
         ((window.I18N && I18N.lang !== 'zh')
           ? (totalMatched + ' gear matched the main ability, ' + best.length + ' of them meet the sub/step requirements; showing ' +
              shown.length + ' (click a gear name to expand the steps):')
           : ('主技能匹配 ' + totalMatched + ' 件，其中符合副技能/操作要求 ' + best.length + ' 件，显示前 ' + shown.length +
              ' 件（点装备名可展开操作）：')) + '</div>' +
-      '<table class="calc-table fl-table"><thead><tr><th>装备</th><th>品牌</th><th>当前种子</th><th>需更新</th><th>碎片</th><th>操作</th></tr></thead><tbody>' +
+      '<table class="calc-table fl-table"><thead><tr><th>装备</th><th>品牌</th><th>当前种子</th><th>需更新</th><th>饮料券</th><th>碎片</th><th>操作</th></tr></thead><tbody>' +
       shown.map(function (r, i) {
         var lines = [];
         if (!r.mainOnly) {
@@ -2100,11 +2233,21 @@
             esc(brandDisplayName(r.gear.brand, (G.brands[r.gear.brand] || {}).name || '')) + '</span></td>' +
           '<td class="num mono">0x' + r.gear.seed.toString(16) + '</td>' +
           '<td class="num">' + (r.mainOnly ? '—' : r.advance) + '</td>' +
-          '<td class="num">' + (r.chunks ? r.chunks : '—') + '</td>' +
+          '<td><span class="fl-drink">' + (function () {
+            var dc = r.drinkCount || {};
+            var keys = Object.keys(dc);
+            if (!keys.length) return '<span class="hint">—</span>';
+            return keys.map(function (k) {
+              return '<span class="fl-dk">' + skillIcon(k, 16) + '×' + dc[k] + '</span>';
+            }).join('');
+          })() + '</span></td>' +
+          '<td class="num">' + (r.fragments ? r.fragments : '—') + '</td>' +
           '<td><button class="ghost" data-use2="' + i + '">带入预测</button></td></tr>' +
-          '<tr class="fl-detail" data-fd="' + i + '" style="display:none"><td colspan="6">' + rows +
+          '<tr class="fl-detail" data-fd="' + i + '" style="display:none"><td colspan="7">' + rows +
           '<div style="margin-top:8px"><button class="primary" data-addtodo="' + i + '">编辑并加入待完成</button></div></td></tr>';
-      }).join('') + '</tbody></table>';
+      }).join('') + '</tbody></table>');
+    $('#flOut').innerHTML = __flHtml;
+    filterState.lastHtml = __flHtml;
 
     try {
       if (new URLSearchParams(location.search).get('sim') === 'fl') {
@@ -2125,7 +2268,8 @@
     });
     $$('#flOut button[data-addtodo]').forEach(function (b) {
       b.addEventListener('click', function () {
-        showAddTodoDialog(best[+b.dataset.addtodo]);
+        var r = shown[+b.dataset.addtodo];
+        if (r) showAddTodoDialog(r);
       });
     });
     $$('#flOut button[data-use2]').forEach(function (b) {
@@ -2137,6 +2281,14 @@
           for (var i = 0; i < sel.options.length; i++) {
             if (sel.options[i].value === r.gear.slot + ':' + r.gear.name) { sel.value = sel.options[i].value; break; }
           }
+          /* 同步图标、名称和当前技能圆圈 */
+          var c2 = gearChoices().filter(function (x) { return x.key === sel.value; })[0];
+          if (c2) {
+            if ($('#csGearSearch')) {
+              $('#csGearSearch').value = (window.I18N && I18N.lang !== 'zh') ? I18N.nGear(c2.label) : c2.label;
+            }
+            renderCsGearImg(c2);
+          }
         }
         var inp = $('#csSeed');
         if (inp) inp.value = '0x' + r.gear.seed.toString(16).toUpperCase();
@@ -2146,6 +2298,7 @@
         var used = {};
         (r.steps || []).forEach(function (st) { if (st.t === 'draw' && st.drink) used[st.drink] = 1; });
         setSeedDrinks(Object.keys(used));
+        saveSeedUi();
         switchSeedTab('list');
       });
     });
@@ -2172,6 +2325,7 @@
       '<span id="csGearImg" class="cs-gearimg"></span>' +
       '<div class="gsearch"><input type="text" id="csGearSearch" placeholder="搜索装备名…" style="width:220px">' +
       '<div class="gsearch-list" id="csGearList"></div></div>' +
+      '<span id="csGearSkills" class="cs-cirs"></span>' +
       '<select id="csGear" style="display:none">' + opts + '</select></div>' +
       '<div class="grp"><label>当前种子</label>' +
       '<input type="text" id="csSeed" class="mono" placeholder="0x00000000" style="width:150px"></div>' +
@@ -2199,22 +2353,31 @@
       var sw = $('#csStartWrap'), sl = $('#csSlotsWrap');
       if (sw) sw.style.display = hide ? 'none' : '';
       if (sl) sl.style.display = hide ? 'none' : '';
+      var gb = $('#csGo');
+      if (gb) gb.style.display = hide ? 'none' : '';
     })();
     $('#csGo').addEventListener('click', function () { refreshSeedView(); });
-    $('#csSeed').addEventListener('keydown', function (e) { if (e.key === 'Enter') refreshSeedView(); });
+    $('#csSeed').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { saveSeedUi(); refreshSeedView(); }
+    });
+    $('#csSeed').addEventListener('change', saveSeedUi);
+    var _st = $('#csStart'); if (_st) _st.addEventListener('change', saveSeedUi);
+    var _sl = $('#csSlots'); if (_sl) _sl.addEventListener('change', saveSeedUi);
     $('#csGear').addEventListener('change', function () {
       var c = choices.filter(function (x) { return x.key === $('#csGear').value; })[0];
       if (c && c.seed != null) $('#csSeed').value = '0x' + c.seed.toString(16).toUpperCase();
       renderCsGearImg(c);
+      saveSeedUi();
       refreshSeedView();
     });
     renderDrinkChips();
-    renderCsGearImg(choices[0]);
+    /* 初始不预选装备：显示问号图标和占位提示，引导用户主动选择 */
+    renderCsGearImg(null);
+    if ($('#csGearSearch')) $('#csGearSearch').placeholder = '请输入装备名';
     (function initGearSearch() {
       var inp = $('#csGearSearch'), list = $('#csGearList'), sel = $('#csGear');
       if (!inp || !list || !sel) return;
-      var cur = choices.filter(function (c) { return c.key === sel.value; })[0];
-      inp.value = cur ? (window.I18N && I18N.lang !== 'zh' ? I18N.nGear(cur.label) : cur.label) : '';
+      inp.value = '';
       function close() { list.style.display = 'none'; }
       function dispName(c) { return gearDisplayName(c.label); }
       function fill(q, show) {
@@ -2244,6 +2407,7 @@
         inp.value = (window.I18N && I18N.lang !== 'zh') ? I18N.nGear(c.label) : c.label;
         if (c.seed != null) $('#csSeed').value = '0x' + c.seed.toString(16).toUpperCase();
         renderCsGearImg(c);
+        saveSeedUi();
         close();
         refreshSeedView();
       }
@@ -2258,6 +2422,29 @@
         if (!e.target.closest || !e.target.closest('.gsearch')) close();
       });
     })();
+    /* 恢复上次的界面状态（装备、种子、页签） */
+    (function restoreSeedUi() {
+      var ui = loadSeedUi();
+      if (!ui) return;
+      var sel = $('#csGear');
+      if (ui.gearKey && sel) {
+        for (var i = 0; i < sel.options.length; i++) {
+          if (sel.options[i].value === ui.gearKey) { sel.value = ui.gearKey; break; }
+        }
+        var c = choices.filter(function (x) { return x.key === ui.gearKey; })[0];
+        if (c) {
+          if ($('#csGearSearch')) $('#csGearSearch').value = gearDisplayName(c.label);
+          renderCsGearImg(c);
+        }
+      }
+      if (ui.seed && $('#csSeed')) $('#csSeed').value = ui.seed;
+      if (ui.start && $('#csStart')) $('#csStart').value = ui.start;
+      if (ui.slots && $('#csSlots')) $('#csSlots').value = ui.slots;
+      if (ui.tab && ui.tab !== 'list') {
+        setTimeout(function () { switchSeedTab(ui.tab, false); }, 0);
+      }
+    })();
+
     $$('#csTabs .tab').forEach(function (t) {
       t.addEventListener('click', function () {
         if (seedTab === t.dataset.stab) {

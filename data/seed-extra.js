@@ -185,11 +185,12 @@
 
     function costOf(advanceN, steps) {
       var cost = advanceN, drinks = 0, chunks = 0;
-      var added = {};
+      var added = {}, kinds = {};
       steps.forEach(function (x) {
         cost += 1;
-        if (x.t === 'draw') { if (x.drink) drinks++; }
-        else {
+        if (x.t === 'draw') {
+          if (x.drink) { drinks++; kinds[x.drink] = 1; }
+        } else {
           var k2 = x.skill;
           var had = (baseCount[k2] || 0) + (added[k2] || 0);
           cost += pen * (had + 1);
@@ -197,7 +198,8 @@
           chunks++;
         }
       });
-      return { cost: cost, drinks: drinks, chunks: chunks };
+      return { cost: cost, drinks: drinks, chunks: chunks,
+        drinkKinds: Object.keys(kinds).length, drinkCount: kinds };
     }
 
     function dfs(i, seed, advanceN, baseSeed, steps, hits, matched) {
@@ -210,7 +212,8 @@
         var c = costOf(advanceN, steps);
         found.push({
           advance: advanceN, seedAfter: baseSeed, steps: steps.slice(),
-          hits: hits, cost: c.cost, drinks: c.drinks, chunks: c.chunks
+          hits: hits, cost: c.cost, drinks: c.drinks, chunks: c.chunks,
+          drinkKinds: c.drinkKinds, drinkCount: c.drinkCount
         });
         return;
       }
@@ -268,17 +271,20 @@
         if (minCost <= adv + need) break;
       }
     }
+    /* 与「最优装备筛选」同一套排序：
+       代价 → 更新种子次数 → 使用的饮料种类 → 饮料券张数 → 碎片次数 */
     found.sort(function (a, b) {
       if (a.cost !== b.cost) return a.cost - b.cost;
-      if (a.hits !== b.hits) return b.hits - a.hits;   /* 命中多的优先 */
-      if (a.chunks !== b.chunks) return a.chunks - b.chunks;
-      if (a.drinks !== b.drinks) return a.drinks - b.drinks;
-      return a.advance - b.advance;
+      if ((a.advance || 0) !== (b.advance || 0)) return (a.advance || 0) - (b.advance || 0);
+      if ((a.drinkKinds || 0) !== (b.drinkKinds || 0)) return (a.drinkKinds || 0) - (b.drinkKinds || 0);
+      if ((a.drinks || 0) !== (b.drinks || 0)) return (a.drinks || 0) - (b.drinks || 0);
+      if ((a.chunks || 0) !== (b.chunks || 0)) return (a.chunks || 0) - (b.chunks || 0);
+      return 0;
     });
     /* 多样性：按代价分组，每组最多 2 条 */
     var out = [], per = {};
     for (var q = 0; q < found.length && out.length < 8; q++) {
-      var key = found[q].cost;
+      var key = found[q].cost + '|' + (found[q].advance || 0);
       per[key] = (per[key] || 0) + 1;
       if (per[key] > 2) continue;
       out.push(found[q]);

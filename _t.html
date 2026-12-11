@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8">
+<iframe id="a" src="index.html#calc-seed" style="width:1400px;height:520px;border:0"></iframe>
+<pre id="out" style="background:#111;color:#0f0;padding:8px;font-size:12px"></pre>
+<script>
+setTimeout(function(){
+  var d = document.getElementById('a').contentWindow.document;
+  var out = '';
+  // 1. 先选一件装备
+  var inp = d.querySelector('#csGearSearch');
+  if (inp) {
+    inp.value = '山核桃';
+    inp.dispatchEvent(new Event('input'));
+  }
+  setTimeout(function(){
+    var items = d.querySelectorAll('.gsearch-item');
+    if (items.length) items[0].click();
+    setTimeout(function(){
+      var saved = localStorage.getItem('splat3_seed_ui');
+      out += 'saved ui = ' + (saved || 'null') + '\n';
+      out += 'search框 = ' + (d.querySelector('#csGearSearch') || {}).value + '\n';
+      document.getElementById('out').textContent = out;
+    }, 500);
+  }, 400);
+}, 5000);
+</script>
