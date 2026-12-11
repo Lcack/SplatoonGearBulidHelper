@@ -420,7 +420,10 @@
       '<table class="calc-table"><thead><tr>' +
       '<th>' + T('物体') + '</th><th>' + T('伤害') + '</th><th>' + T('弹数') + '</th><th>' + T('对物伤害') + '</th><th>' + T('对物弹数') + '</th>' +
       '</tr></thead><tbody>' + html + '</tbody></table>' +
-      '<div class="calc-note">' + T('伤害 = 面板伤害 × 对物倍率（sendou 的 object-dmg.json，未列出的按 1.0）。对物栏按「提升对物体攻击力」主技能（10 AP）计算。') +
+      '<div class="calc-note">' +
+        ((window.I18N && I18N.lang !== 'zh')
+          ? 'Route cost = steps + chunk penalty; each slot may use a different drink ticket. '
+          : '路线代价 = 步数 + 碎片惩罚；每一步可以换用不同饮料券。') + T('伤害 = 面板伤害 × 对物倍率（sendou 的 object-dmg.json，未列出的按 1.0）。对物栏按「提升对物体攻击力」主技能（10 AP）计算。') +
       (hasSpu ? T('大泡泡的血量随敌方 SP 强 AP 变化（') + barrierHp(spuAp).field + ' / ' + barrierHp(spuAp).device + '）。' : '') +
       T('副强 AP 目前只影响需要副武器强化的物体，解包里没有对应系数，先保留输入。') + '</div>';
   }
@@ -1189,11 +1192,13 @@
     if (r.steps && r.steps.length) {
       r.steps.forEach(function (st) {
         if (st.t === 'chunk' || st.t === 'chunk_replace') {
-          stepList.push({ t: st.t, g: st.skill, r: st.replace || '', d: r.drink || '' });
+          stepList.push({ t: st.t, g: st.skill, r: st.replace || '', d: st.drink || r.drink || '' });
         } else {
+          /* 'draw' = 这一发实际抽到的技能，喝没喝由 st.drink 决定 */
+          var used = st.drink || r.drink || '';
           stepList.push({
-            t: st.viaDrink || st.t === 'drink' ? 'drink' : 'no_drink',
-            d: (st.viaDrink || st.t === 'drink') ? (r.drink || '') : '',
+            t: used ? 'drink' : 'no_drink',
+            d: used || undefined,
             g: st.skill
           });
         }
@@ -1369,7 +1374,7 @@
           else if (st.t === 'level') label = '提升等级到即将升级到 ' + (st.x || 1) + ' 级';
           else if (st.t === 'drink') label = '使用' + skillName(st.d) + '饮料券获得' + skillName(st.g) + '技能';
           else if (st.t === 'chunk') label = '使用' + skillName(st.g) + '碎片获得一个技能';
-          else if (st.t === 'chunk_replace') label = '使用' + skillName(st.g) + '碎片替代' + skillName(st.r);
+          else if (st.t === 'chunk_replace') label = '使用' + skillName(st.g) + '碎片替换' + skillName(st.r) + '技能';
           else if (st.t === 'no_drink') label = '不用饮料券获得' + skillName(st.g) + '技能';
           else label = st.text || '';
           item2.raw = label;
@@ -1386,13 +1391,24 @@
         for (var j = 0; j < subs.length; j++) {
           var rr = seq[j];
           if (!rr) break;
+          var drawn = rr.skill;
           steps.push({
             t: r.drink ? 'drink' : 'no_drink',
             d: r.drink || undefined,
-            g: rr.skill,
+            g: drawn,
             ok: 0,
-            raw: (r.drink ? '使用' + skillName(r.drink) + '饮料券获得' : '不用饮料券获得') + skillName(rr.skill) + '技能'
+            raw: (r.drink ? '使用' + skillName(r.drink) + '饮料券 获得' : '不使用饮料券 获得') + skillName(drawn) + '技能'
           });
+          var want = r.targetSubs && r.targetSubs[j];
+          if (r.chunks && want && want !== drawn) {
+            steps.push({
+              t: 'chunk_replace',
+              g: want,
+              r: drawn,
+              ok: 0,
+              raw: '使用' + skillName(want) + '碎片替换' + skillName(drawn) + '技能'
+            });
+          }
         }
       }
       var item = {
@@ -1460,6 +1476,7 @@
     localStorage.setItem('splat3_seed_drinks', JSON.stringify(seedDrinks));
     renderDrinkChips();
   }
+  window.activeSeedDrinkList = function(){ return activeSeedDrinks(); };
   function activeSeedDrinks() {
     if (seedDrinks === null) return G.wheel.slice();
     return seedDrinks;
@@ -1552,6 +1569,11 @@
 
   function switchSeedTab(t, applyDefault) {
     seedTab = t;
+    /* 起始槽位 / 技能槽数量只对「显示所有结果」和「时间线」有意义 */
+    var sw = $('#csStartWrap'), sl = $('#csSlotsWrap');
+    var hide = (t === 'plan');
+    if (sw) sw.style.display = hide ? 'none' : '';
+    if (sl) sl.style.display = hide ? 'none' : '';
     $$('#csTabs .tab').forEach(function (x) { x.classList.remove('on'); });
     $$('#csTabs .tab').forEach(function (x) { if (x.dataset.stab === t) x.classList.add('on'); });
     var out = $('#csOut');
@@ -1601,33 +1623,177 @@
     return out;
   }
 
-  /* ================= 最优装备筛选 ================= */
-  var filterState = { main: null, subs: [null, null, null], drinks: G.wheel.slice(), allowChunks: true, excludeDone: true, slots: [] };
-
-  function skillPickDialog(pool, current, cb) {
-    var old = $('#skillPickOverlay');
-    if (old) old.remove();
-    var overlay = document.createElement('div');
-    overlay.className = 'rawmodal';
-    overlay.id = 'skillPickOverlay';
-    overlay.innerHTML = '<div class="rawbox" style="width:min(560px,94vw)">' +
-      '<div class="rawhead"><b>选择技能</b><button class="ghost" id="spClose">关闭</button></div>' +
-      '<div style="padding:14px 16px"><div class="ba-pickergrid" style="grid-template-columns:repeat(7,1fr)">' +
-      pool.map(function (id) {
-        var s = G.skills[id] || {};
-        return '<button class="ba-pk' + (current === id ? ' on' : '') + '" data-sp="' + id + '" title="' + esc(s.name || id) + '">' +
-          '<img src="' + assetUrl('skill', id + '.png') + '"></button>';
-      }).join('') +
-      '</div>' +
-      '<div style="margin-top:10px"><button class="ghost" id="spClear">设为不限</button></div></div></div>';
-    document.body.appendChild(overlay);
-    function close() { overlay.remove(); }
-    $('#spClose').addEventListener('click', close);
-    overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
-    $$('[data-sp]').forEach(function (b) {
-      b.addEventListener('click', function () { close(); cb(b.dataset.sp); });
+  /* 路线代价：起始推进 + 每步操作（喝/不喝各算一步，碎片替换按设置加惩罚） */
+  function routeCost(advance, steps) {
+    var pen = (typeof window.chunkPenalty === 'function') ? window.chunkPenalty() : 5;
+    var cost = advance;
+    var drinks = 0, chunks = 0;
+    (steps || []).forEach(function (st) {
+      cost += 1;
+      if (st.t === 'draw') { if (st.drink) drinks++; }
+      else if (st.t === 'chunk' || st.t === 'chunk_replace') { chunks++; cost += pen; }
     });
-    $('#spClear').addEventListener('click', function () { close(); cb(null); });
+    return { cost: cost, drinks: drinks, chunks: chunks, steps: (steps || []).length };
+  }
+
+  /* 在允许的饮料券集合里逐槽搜索路线（每步可以换不同的券） */
+  function searchRoute(seed, brandId, target, allowChunks, maxScan, drinkPool, fixedOrder, baseSubs) {
+    /* 空位（问号）不参与计算 */
+    target = (target || []).filter(function (x) { return x && x !== 'Unknown'; });
+    if (!target.length) return null;
+    var pool = drinkPool || ((typeof window.activeSeedDrinkList === 'function') ? window.activeSeedDrinkList() : []);
+    var opts = [null].concat(pool);
+    var need = target.length;
+    var best = null;
+    var pen = (typeof window.chunkPenalty === 'function') ? window.chunkPenalty() : 5;
+    var baseCount = {};
+    (baseSubs || []).forEach(function (k) { if (k) baseCount[k] = (baseCount[k] || 0) + 1; });
+    /* 每个目标技能需要几个（1.3 就是同一个技能三次），无序模式下按数量算 */
+    var needCount = {};
+    target.forEach(function (x) { needCount[x] = (needCount[x] || 0) + 1; });
+
+    /* roll 结果缓存：同一 (种子, 饮料) 在搜索中会被反复访问 */
+    var rollCache = {};
+
+    function roll(s, d) {
+      var key = s + '|' + (d || '');
+      var v = rollCache[key];
+      if (v === undefined) {
+        v = nextRoll(s, brandId, d);
+        rollCache[key] = v;
+      }
+      return v;
+    }
+
+    function better(a, b) {
+      if (!b) return true;
+      if (a.cost !== b.cost) return a.cost < b.cost;
+      /* 同等代价下：先看能不能一发抽中（命中多 = 碎片少），再看喝饮料次数 */
+      if (a.hits !== b.hits) return a.hits > b.hits;
+      if (a.chunks !== b.chunks) return a.chunks < b.chunks;
+      if (a.drinks !== b.drinks) return a.drinks < b.drinks;
+      return false;
+    }
+
+    /* 用 push/pop 复用同一个数组，避免每层 concat 复制 */
+    var steps = [];
+
+    function dfs(i, s, adv, cost, drinks, chunks, hits, matched, added) {
+      if (i >= need) {
+        if (!hits) return;
+        var rec = {
+          advance: adv, seedAfter: null, steps: steps.slice(),
+          cost: cost, drinks: drinks, chunks: chunks, hits: hits
+        };
+        if (better(rec, best)) best = rec;
+        return;
+      }
+      if (best && cost >= best.cost + pen) return;
+
+      for (var k = 0; k < opts.length; k++) {
+        var d = opts[k];
+        var r = roll(s, d);
+        var drawn = r.skill;
+
+        var isHit, needSkill = null, nextMatched = matched;
+        if (fixedOrder) {
+          isHit = (drawn === target[i]);
+          if (!isHit) needSkill = target[i];
+        } else {
+          /* 还需要这个技能（数量没凑够）才算命中 */
+          isHit = !!(drawn && needCount[drawn] && ((matched[drawn] || 0) < needCount[drawn]));
+          if (isHit) {
+            nextMatched = {};
+            for (var mk in matched) nextMatched[mk] = matched[mk];
+            nextMatched[drawn] = (nextMatched[drawn] || 0) + 1;
+          } else {
+            needSkill = target.filter(function (x) {
+              return x && ((matched[x] || 0) < (needCount[x] || 0));
+            })[0] || target[i];
+          }
+        }
+
+        steps.push({ t: 'draw', drink: d, skill: drawn });
+        var nc = cost + 1;
+        var nd = drinks + (d ? 1 : 0);
+
+        if (isHit && drawn) {
+          dfs(i + 1, r.seed, adv, nc, nd, chunks, hits + 1, nextMatched, added);
+        } else if (allowChunks && needSkill) {
+          /* 碎片不设次数上限，但代价随使用次数翻倍，自然会倾向少用 */
+          var had = baseCount[needSkill] || 0;
+          var used = 0;
+          for (var q = 0; q < steps.length; q++) {
+            var st0 = steps[q];
+            if (st0.t !== 'draw' && st0.skill === needSkill) used++;
+          }
+          var matchedAfter = matched;
+          if (!fixedOrder) {
+            matchedAfter = {};
+            for (var mk3 in matched) matchedAfter[mk3] = matched[mk3];
+            matchedAfter[needSkill] = (matchedAfter[needSkill] || 0) + 1;
+          }
+          steps.push({ t: 'chunk_replace', skill: needSkill, replace: drawn });
+          dfs(i + 1, r.seed, adv, nc + pen * (had + used + 1), nd, chunks + 1, hits, matchedAfter, added);
+          steps.pop();
+        }
+        steps.pop();
+      }
+    }
+
+    var seed0 = seed >>> 0;
+    /* 单轮全量搜索：对每个起始推进步数都跑一遍完整 DFS，
+       保证不会因为「先搜某一批饮料」而漏掉喝饮料直接命中的更优路线。 */
+    for (var adv = 0; adv <= maxScan; adv++) {
+      if (best && adv + need >= best.cost) break;
+      var base = seed0;
+      for (var t = 0; t < adv; t++) base = advance(base);
+      dfs(0, base, adv, adv, 0, 0, 0, {}, {});
+      if (best && best.cost <= adv + need) break;
+    }
+    if (best) {
+      var b0 = seed0;
+      for (var t2 = 0; t2 < best.advance; t2++) b0 = advance(b0);
+      best.seedAfter = b0;
+    }
+    return best;
+  }
+
+  /* ================= 最优装备筛选 ================= */
+  /* drinks 为空数组表示「不喝饮料」，与种子预测的默认行为一致；
+   勾选饮料后才会在「喝这瓶」的前提下寻找路线 */
+  var filterState = { main: null, subs: [null, null, null], drinks: G.wheel.slice(), allowChunks: true, excludeDone: true, excludeTodo: true, fixedOrder: false, slots: [] };
+
+  /* 目标技能圆圈的选择窗：
+     - 小技能（副技能池）一行
+     - 大技能多一行：主技能专属，按头/身/脚用竖线分组
+     允许连续点选：点第一个后自动跳到下一个圆圈，直到填满 */
+  function skillPickDialog(current, cb, opts) {
+    opts = opts || {};
+    var rows = [{ ids: ['Unknown'].concat(SUB_POOL) }];
+    if (opts.allowMain) {
+      rows.push({ groups: [
+        { ids: MAIN_GROUPS[0].ids },
+        { ids: MAIN_GROUPS[1].ids },
+        { ids: MAIN_GROUPS[2].ids }
+      ] });
+    }
+    var extra =
+      '<div class="sp-extra">' +
+      '<div class="sp-line"><button class="ghost" id="spClear">设为不限</button>' +
+      '<button class="ghost" id="spUnknown">设为 Unknown</button></div>' +
+      '</div>';
+    var overlay = window.SKILL_PICKER.open({
+      title: opts.title || '选择技能',
+      rows: rows,
+      extraHtml: extra,
+      multi: false,
+      onPick: function (id) { cb(id === 'Unknown' ? 'Unknown' : id); }
+    });
+    var clr = overlay.querySelector('#spClear');
+    if (clr) clr.addEventListener('click', function () { overlay.remove(); cb(null); });
+    var unk = overlay.querySelector('#spUnknown');
+    if (unk) unk.addEventListener('click', function () { overlay.remove(); cb('Unknown'); });
   }
 
   function filterCircleHtml(id, big, skill) {
@@ -1656,6 +1822,10 @@
       filterCircleHtml('sub1', false, filterState.subs[1]) +
       filterCircleHtml('sub2', false, filterState.subs[2]) +
       '</div>' +
+      '<label class="switchline" style="display:inline-flex;align-items:center;gap:8px;margin-left:12px">' +
+      '<span class="sw"><input type="checkbox" id="flFixed"' + (filterState.fixedOrder ? ' checked' : '') + '>' +
+      '<span class="sl"></span></span>固定技能顺序</label>' +
+      '</div>' +
       '</div>' +
       '<div class="frow"><label>部位</label><div class="grp" id="flSlots">' +
       [['head', '头'], ['clothes', '身'], ['shoes', '脚']].map(function (p2) {
@@ -1669,6 +1839,9 @@
       '<span class="sw"><input type="checkbox" id="flChunks"' + (filterState.allowChunks ? ' checked' : '') + '>' +
       '<span class="sl"></span></span>允许使用碎片</label>' +
       '<label class="switchline" style="display:inline-flex;align-items:center;gap:8px">' +
+      '<span class="sw"><input type="checkbox" id="flExTodo"' + (filterState.excludeTodo ? ' checked' : '') + '>' +
+      '<span class="sl"></span></span>排除待完成装备</label>' +
+      '<label class="switchline" style="display:inline-flex;align-items:center;gap:8px">' +
       '<span class="sw"><input type="checkbox" id="flExDone"' + (filterState.excludeDone ? ' checked' : '') + '>' +
       '<span class="sl"></span></span>排除已完成装备</label>' +
       '<button class="primary" id="flGo">筛选</button>' +
@@ -1679,12 +1852,44 @@
       b.addEventListener('click', function () {
         var id = b.dataset.fc;
         var isMain = id === 'main';
-        var cur = isMain ? filterState.main : filterState.subs[+id.slice(3)];
-        var pool = isMain ? Object.keys(G.skills) : G.wheel.slice();
-        skillPickDialog(pool, cur, function (v) {
-          if (isMain) filterState.main = v;
-          else filterState.subs[+id.slice(3)] = v;
-          renderFilter();
+        var startAt = isMain ? 0 : (+id.slice(3)) + 1;
+        var anchor = b.closest('.frow') || b.parentNode;
+        /* 主技能可选专属大技能（两行）；副技能只可能是通用技能（一行） */
+        var rows = [{ ids: ['Unknown'].concat(SUB_POOL) }];
+        if (isMain) {
+          rows.push({ groups: [
+            { ids: MAIN_GROUPS[0].ids },
+            { ids: MAIN_GROUPS[1].ids },
+            { ids: MAIN_GROUPS[2].ids }
+          ] });
+        }
+        var writeAt = startAt;
+        window.inlineSkillBar(anchor, rows, function (v) {
+          if (writeAt > 3) return;
+          if (writeAt === 0) filterState.main = v || null;
+          else filterState.subs[writeAt - 1] = v || null;
+          /* 主技能已定，后面的槽位只可能是通用技能 → 展开条收成一行 */
+          if (writeAt === 0) {
+            var bar0 = document.querySelector('.inline-skillbar');
+            if (bar0) {
+              bar0.querySelectorAll('.sp-row').forEach(function (r, ri) { if (ri > 0) r.remove(); });
+            }
+          }
+          /* 只刷新圆圈图标 */
+          $$('[data-fc]').forEach(function (btn) {
+            var bid = btn.dataset.fc;
+            var val = bid === 'main' ? filterState.main : filterState.subs[+bid.slice(3)];
+            var key = (val && val !== 'Unknown' && G.skills[val]) ? val : 'Unknown';
+            var im = btn.querySelector('img');
+            if (im) im.src = assetUrl('skill', key + '.png');
+            var anyLabel = (window.I18N && I18N.lang !== 'zh') ? 'Any' : '不限';
+            btn.title = (val && val !== 'Unknown') ? skillName(val) : anyLabel;
+          });
+          writeAt++;
+          if (writeAt > 3) {
+            var bar = document.querySelector('.inline-skillbar');
+            if (bar) bar.remove();
+          }
         });
       });
     });
@@ -1699,7 +1904,7 @@
     });
 
     $('#flReset').addEventListener('click', function () {
-      filterState = { main: null, subs: [null, null, null], drinks: G.wheel.slice(), allowChunks: true, excludeDone: true, slots: [] };
+      filterState = { main: null, subs: [null, null, null], drinks: G.wheel.slice(), allowChunks: true, excludeDone: true, excludeTodo: true, fixedOrder: false, slots: [] };
       renderFilter();
     });
 
@@ -1716,6 +1921,10 @@
     if (fc) fc.addEventListener('change', function () { filterState.allowChunks = fc.checked; });
     var ex = $('#flExDone');
     if (ex) ex.addEventListener('change', function () { filterState.excludeDone = ex.checked; });
+    var exTodo = $('#flExTodo');
+    if (exTodo) exTodo.addEventListener('change', function () { filterState.excludeTodo = exTodo.checked; });
+    var fixedSw = $('#flFixed');
+    if (fixedSw) fixedSw.addEventListener('change', function () { filterState.fixedOrder = fixedSw.checked; });
     $('#flGo').addEventListener('click', runFilter);
     try {
       if (new URLSearchParams(location.search).get('sim') === 'runfilter') {
@@ -1731,6 +1940,12 @@
     } catch (e) {}
   }
 
+  function isTodoGear(g) {
+    if (typeof GEARS === 'undefined' || !Array.isArray(GEARS)) return false;
+    var cn = slotCn(g.slot);
+    return GEARS.some(function (x) { return x.name === g.name && x.slot === cn; });
+  }
+
   function isDoneGear(g) {
     if (typeof DONE === 'undefined' || !Array.isArray(DONE)) return false;
     var cn = slotCn(g.slot);
@@ -1744,13 +1959,18 @@
       $('#flOut').innerHTML = '<div class="hint">装备库里还没有带种子的装备。</div>';
       return;
     }
-    var subs = filterState.subs.filter(Boolean);
+    /* 问号表示「不限」，不能被当成真实的 Unknown 技能去匹配 */
+    var subs = filterState.subs.filter(function (x) { return x && x !== 'Unknown'; });
+    if (filterState.main === 'Unknown') filterState.main = null;
     if (!filterState.main && !subs.length) {
       $('#flOut').innerHTML = '<div class="hint">至少指定一个主技能或副技能。</div>';
       return;
     }
     var n = Math.max(1, Math.min(100, +$('#flCount').value || 10));
     var all = window.GEAR_DATA.list(db);
+    if (filterState.excludeTodo) {
+      all = all.filter(function (g) { return !isTodoGear(g); });
+    }
     if (filterState.excludeDone && typeof DONE !== 'undefined' && Array.isArray(DONE)) {
       all = all.filter(function (g) { return !isDoneGear(g); });
     }
@@ -1770,43 +1990,22 @@
 
     var best = [];
     if (subs.length) {
-      var drinks = filterState.drinks.length ? filterState.drinks : [null];
+      /* 饮料券筛选表示「允许使用这些券」：不喝饮料永远在候选里，勾选的券追加进来；
+         没勾的券不会参与比较（对应的路线不会被搜到） */
       var allowChunks = !!filterState.allowChunks;
       var byKey = {};
       candidates.forEach(function (g) {
         if (g.seed == null || !g.brand) return;
-        var bestRec = null;
-        drinks.forEach(function (drink) {
-          /* 「需更新 start 次」指的是不喝饮料推进 start 步；从那个种子开始才连续执行操作 */
-          var baseSeed = g.seed;
-          for (var start = 0; start <= 30; start++) {
-            if (start > 0) baseSeed = advance(baseSeed);
-            var seq = rollSequence(baseSeed, g.brand, drink, subs.length);
-            var hits = 0, chunks = 0, bad = false;
-            for (var i = 0; i < subs.length; i++) {
-              if (seq[i].skill === subs[i]) hits++;
-              else if (allowChunks) chunks++;
-              else { bad = true; break; }
-            }
-            if (bad) continue;
-            if (!allowChunks && hits !== subs.length) continue;
-            if (allowChunks && hits < 1) continue;
-            var rec = {
-              gear: g, advance: start, drink: drink,
-              chunks: chunks, hits: hits, targetSubs: subs.slice()
-            };
-            if (!bestRec || rec.advance < bestRec.advance ||
-                (rec.advance === bestRec.advance && rec.chunks < bestRec.chunks)) {
-              bestRec = rec;
-            }
-            break;
-          }
-        });
-        if (bestRec) byKey[g.slot + ':' + g.name] = bestRec;
+        var rec = searchRoute(g.seed, g.brand, subs, allowChunks, 30, filterState.drinks || [], filterState.fixedOrder, g.subs || []);
+        if (!rec) return;
+        rec.gear = g;
+        rec.drink = rec.drink || null;
+        rec.targetSubs = subs.slice();
+        byKey[g.slot + ':' + g.name] = rec;
       });
       best = Object.keys(byKey).map(function (k) { return byKey[k]; });
       best.sort(function (a, b) {
-        return a.advance - b.advance || (a.chunks || 0) - (b.chunks || 0);
+        return (a.cost || 0) - (b.cost || 0) || (a.chunks || 0) - (b.chunks || 0);
       });
     } else {
       // 只限主技能
@@ -1837,13 +2036,14 @@
              shown.length + ' (click a gear name to expand the steps):')
           : ('主技能匹配 ' + totalMatched + ' 件，其中符合副技能/操作要求 ' + best.length + ' 件，显示前 ' + shown.length +
              ' 件（点装备名可展开操作）：')) + '</div>' +
-      '<table class="calc-table fl-table"><thead><tr><th>装备</th><th>品牌</th><th>当前种子</th><th>需更新</th><th>碎片</th><th>饮料券</th><th>操作</th></tr></thead><tbody>' +
+      '<table class="calc-table fl-table"><thead><tr><th>装备</th><th>品牌</th><th>当前种子</th><th>需更新</th><th>碎片</th><th>操作</th></tr></thead><tbody>' +
       shown.map(function (r, i) {
         var lines = [];
         if (!r.mainOnly) {
           var baseSeed3 = r.gear.seed >>> 0;
           if (r.advance) for (var k3 = 0; k3 < r.advance; k3++) baseSeed3 = advance(baseSeed3);
-          var seq = rollSequence(baseSeed3, r.gear.brand, r.drink, subs.length);
+          var seq = null;
+          if (!r.steps) seq = rollSequence(baseSeed3, r.gear.brand, r.drink, subs.length);
           var n0 = 1;
           if (r.advance > 0) {
             lines.push(n0 + '. 更新 ' + r.advance + ' 次种子，从 <span class="mono">0x' +
@@ -1853,17 +2053,36 @@
               (r.gear.seed >>> 0).toString(16) + '</span> 直接开始（确保此时没有附加技能）');
           }
           n0++;
-          for (var j = 0; j < subs.length; j++) {
-            var rr = seq[j];
-            if (!rr) break;
-            var chunked = r.chunks && r.targetSubs && r.targetSubs[j] !== rr.skill;
-            var text = chunked
-              ? '使用' + skillIcon(r.targetSubs[j], 18) + '碎片 获得' + skillIcon(r.targetSubs[j], 18) + '技能'
-              : (rr.viaDrink
-                ? '使用' + skillIcon(r.drink, 18) + '饮料券 获得' + skillIcon(rr.skill, 18) + '技能'
-                : '不使用饮料券 获得' + skillIcon(rr.skill, 18) + '技能');
-            lines.push(n0 + '. ' + text);
-            n0++;
+          if (r.steps && r.steps.length) {
+            r.steps.forEach(function (st) {
+              var text;
+              if (st.t === 'chunk' || st.t === 'chunk_replace') {
+                text = st.replace
+                  ? ('使用' + skillIcon(st.skill, 18) + '碎片替换' + skillIcon(st.replace, 18) + '技能')
+                  : ('使用' + skillIcon(st.skill, 18) + '碎片 获得' + skillIcon(st.skill, 18) + '技能');
+              } else if (st.drink) {
+                text = '使用' + skillIcon(st.drink, 18) + '饮料券 获得' + skillIcon(st.skill, 18) + '技能';
+              } else {
+                text = '不使用饮料券 获得' + skillIcon(st.skill, 18) + '技能';
+              }
+              lines.push(n0 + '. ' + text);
+              n0++;
+            });
+          } else {
+            for (var j = 0; j < subs.length; j++) {
+              var rr = seq && seq[j];
+              if (!rr) break;
+              var drawn = rr.skill;
+              lines.push(n0 + '. ' + (r.drink
+                ? ('使用' + skillIcon(r.drink, 18) + '饮料券 获得' + skillIcon(drawn, 18) + '技能')
+                : ('不使用饮料券 获得' + skillIcon(drawn, 18) + '技能')));
+              n0++;
+              var want = r.targetSubs && r.targetSubs[j];
+              if (r.chunks && want && want !== drawn) {
+                lines.push(n0 + '. 使用' + skillIcon(want, 18) + '碎片替换' + skillIcon(drawn, 18) + '技能');
+                n0++;
+              }
+            }
           }
         } else {
           lines.push((window.I18N && I18N.lang !== 'zh')
@@ -1874,16 +2093,16 @@
         return '<tr class="fl-row" data-fi="' + i + '">' +
           '<td><div class="fl-name">' + gearImg(r.gear) + '<span>' + esc(gearDisplayName(r.gear.name)) + '</span>' +
           '<span class="calc-ap">' + esc(slotCn(r.gear.slot)) + '</span>' +
-          (isDoneGear(r.gear) ? '<span class="calc-rate">已完成装备</span>' : '') + '</div></td>' +
+          (isDoneGear(r.gear) ? '<span class="calc-rate">已完成装备</span>' : '') +
+          (isTodoGear(r.gear) ? ' <span class="calc-rate">待完成装备</span>' : '') + '</div></td>' +
           '<td><span class="fl-brand">' +
             (r.gear.brand ? '<img src="' + assetUrl('brand', r.gear.brand + '.png') + '">' : '') +
             esc(brandDisplayName(r.gear.brand, (G.brands[r.gear.brand] || {}).name || '')) + '</span></td>' +
           '<td class="num mono">0x' + r.gear.seed.toString(16) + '</td>' +
           '<td class="num">' + (r.mainOnly ? '—' : r.advance) + '</td>' +
           '<td class="num">' + (r.chunks ? r.chunks : '—') + '</td>' +
-          '<td>' + (r.drink ? skillIcon(r.drink, 18) + ' ' + esc(skillName(r.drink)) : '—') + '</td>' +
           '<td><button class="ghost" data-use2="' + i + '">带入预测</button></td></tr>' +
-          '<tr class="fl-detail" data-fd="' + i + '" style="display:none"><td colspan="7">' + rows +
+          '<tr class="fl-detail" data-fd="' + i + '" style="display:none"><td colspan="6">' + rows +
           '<div style="margin-top:8px"><button class="primary" data-addtodo="' + i + '">编辑并加入待完成</button></div></td></tr>';
       }).join('') + '</tbody></table>';
 
@@ -1923,6 +2142,10 @@
         if (inp) inp.value = '0x' + r.gear.seed.toString(16).toUpperCase();
         var st = $('#csStart');
         if (st) st.value = r.advance || 0;
+        /* 逐槽路线可能用了多瓶券：把用到的券都勾上，避免预测只算其中一瓶 */
+        var used = {};
+        (r.steps || []).forEach(function (st) { if (st.t === 'draw' && st.drink) used[st.drink] = 1; });
+        setSeedDrinks(Object.keys(used));
         switchSeedTab('list');
       });
     });
@@ -1954,9 +2177,9 @@
       '<input type="text" id="csSeed" class="mono" placeholder="0x00000000" style="width:150px"></div>' +
       '</div>' +
       '<div class="frow"><div class="grp grow"><label>饮料券</label><div class="drinkrow" id="csDrinks"></div></div></div>' +
-      '<div class="frow">' +
-      '<div class="grp"><label>起始槽位</label><input type="number" id="csStart" value="0" min="0" max="12" style="width:70px"></div>' +
-      '<div class="grp"><label>技能槽数量</label><input type="number" id="csSlots" value="10" min="1" max="20" style="width:70px"></div>' +
+      '<div class="frow" id="csOptions">' +
+      '<div class="grp" id="csStartWrap"><label>起始槽位</label><input type="number" id="csStart" value="0" min="0" max="12" style="width:70px"></div>' +
+      '<div class="grp" id="csSlotsWrap"><label>技能槽数量</label><input type="number" id="csSlots" value="10" min="1" max="20" style="width:70px"></div>' +
       '<button class="primary" id="csGo">刷新</button>' +
       '<span class="hint" id="csHint"></span>' +
       '</div>' +
@@ -1971,6 +2194,12 @@
       '<div id="csFilter" style="display:none"></div>';
 
     renderFilter();
+    (function(){
+      var hide = (seedTab === 'plan');
+      var sw = $('#csStartWrap'), sl = $('#csSlotsWrap');
+      if (sw) sw.style.display = hide ? 'none' : '';
+      if (sl) sl.style.display = hide ? 'none' : '';
+    })();
     $('#csGo').addEventListener('click', function () { refreshSeedView(); });
     $('#csSeed').addEventListener('keydown', function (e) { if (e.key === 'Enter') refreshSeedView(); });
     $('#csGear').addEventListener('change', function () {
@@ -2171,6 +2400,7 @@
       if (VIEWS.indexOf(view) < 0) VIEWS.push(view);
     },
     render: renderView,
+    searchRoute: searchRoute,
     nextRoll: nextRoll,
     rollSequence: rollSequence,
     advance: advance,

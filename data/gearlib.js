@@ -234,20 +234,37 @@
   function renderSkillChips() {
     var el = $('#glSkillFilter');
     if (!el) return;
-    el.querySelectorAll('.chip').forEach(function (c) { c.remove(); });
-    /* 顺序与「待完成装备」的技能筛选保持一致（走 index.html 里的 SKILLS 顺序） */
-    var order = (typeof SKILLS !== 'undefined' && SKILLS.length)
-      ? SKILLS.map(function (x) { return x[0]; })
-      : Object.keys(G.skills);
-    var ids = order.filter(function (id) { return !!G.skills[id]; });
-    ids.forEach(function (id) {
+    el.querySelectorAll('.chip, .chip-div, .chip-row').forEach(function (c) { c.remove(); });
+    var en = window.I18N && I18N.lang !== 'zh';
+    function mk(id, short) {
       var on = state.skills.has(id);
-      el.insertAdjacentHTML('beforeend',
-        '<div class="chip ' + (on ? 'on' : '') + '" data-glskill="' + id + '" title="' +
-        esc((window.I18N && I18N.skill(id)) || G.skills[id].name) + '">' +
-        '<img src="' + assetUrl('skill', id + '.png') + '">' +
-        esc((window.I18N && I18N.skill(id)) || G.skills[id].short || id) + '</div>');
+      var label = (window.I18N && I18N.skill(id)) || short || (G.skills[id] && G.skills[id].name) || id;
+      return '<div class="chip ' + (on ? 'on' : '') + '" data-glskill="' + id + '" title="' + esc(label) + '">' +
+        '<img src="' + assetUrl('skill', id + '.png') + '">' + esc(label) + '</div>';
+    }
+
+    var row1 = document.createElement('div');
+    row1.className = 'chip-row';
+    row1.innerHTML = mk('Unknown', en ? 'Unknown' : '未知');
+    (typeof SKILLS !== 'undefined' ? SKILLS : []).forEach(function (x) {
+      var id = x[0];
+      if (id === 'Unknown') return;
+      if (typeof MAIN_ONLY !== 'undefined' && MAIN_ONLY.indexOf(id) >= 0) return;
+      if (!G.skills[id]) return;
+      row1.insertAdjacentHTML('beforeend', mk(id, x[2]));
     });
+    el.appendChild(row1);
+
+    var row2 = document.createElement('div');
+    row2.className = 'chip-row';
+    (typeof MAIN_GROUPS !== 'undefined' ? MAIN_GROUPS : []).forEach(function (grp, gi) {
+      if (gi) row2.insertAdjacentHTML('beforeend', '<span class="chip-div"></span>');
+      grp.ids.forEach(function (id) {
+        var sk = (typeof SKILLS !== 'undefined' ? SKILLS : []).filter(function (x) { return x[0] === id; })[0];
+        if (sk && G.skills[id]) row2.insertAdjacentHTML('beforeend', mk(id, sk[2]));
+      });
+    });
+    el.appendChild(row2);
   }
 
   function renderSlotChips() {

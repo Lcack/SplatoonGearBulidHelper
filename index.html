@@ -59,10 +59,20 @@ h2{font-size:17px;margin:0 0 16px}
 .frow .grp{flex:0 0 auto;min-width:0}
 .frow .grp.grow{flex:1 1 auto}
 .grp{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.frow.fskill{display:flex;gap:6px;align-items:flex-start;flex-wrap:nowrap}
+.frow.fskill>label{flex:0 0 auto;line-height:28px;margin-top:6px}
+.flabel{flex:0 0 auto;color:var(--muted);font-size:12px;margin-right:2px}
 .grp>label{color:var(--muted);font-size:12px;margin-right:2px}
 .chip{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;
   background:var(--panel2);border:1px solid var(--border);cursor:pointer;font-size:12px;color:var(--muted)}
 .chip img{width:22px;height:22px;object-fit:contain}
+/* 技能筛选里的 chip 收紧一点，让副技能 15 个能挤在同一行 */
+#skillFilter .chip,
+#doneSkillFilter .chip,
+#glSkillFilter .chip{padding:4px 8px;gap:4px;font-size:12px}
+#skillFilter .chip img,
+#doneSkillFilter .chip img,
+#glSkillFilter .chip img{width:18px;height:18px}
 .chip.on{background:rgba(168,130,255,.22);border-color:var(--accent);color:#fff}
 input[type=text],input[type=number],select,textarea{background:var(--panel2);border:1px solid var(--border);
   color:var(--text);border-radius:7px;padding:6px 9px;font:inherit;outline:none}
@@ -180,6 +190,25 @@ details.todocol[open] summary:before{content:'▾ '}
 .sum-gear.sum-gear-todo{border-color:rgba(255,185,80,.8);box-shadow:0 0 0 1px rgba(255,185,80,.25) inset}
 .sum-legend{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:12px;
   border-top:1px solid var(--border);font-size:12px;color:var(--muted)}
+.inline-skillbar{display:flex;flex-direction:column;gap:4px;background:var(--panel2);
+  border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin:8px 0;width:100%;flex-basis:100%}
+.chip-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;width:100%;flex-basis:100%}
+.chip-row{margin-top:6px}
+.chip-div{width:1px;height:22px;background:var(--border);margin:0 4px;flex:0 0 auto;align-self:center}
+.sp-box{width:min(640px,94vw)}
+.sp-body{padding:12px 14px 16px}
+.sp-row{display:flex;flex-wrap:nowrap;align-items:center;gap:2px;margin-bottom:8px;overflow-x:auto}
+.sp-group{display:flex;flex-wrap:nowrap;gap:2px}
+.sp-div{width:1px;height:26px;background:var(--border);margin:0 6px;flex:0 0 auto}
+.sp-cell{padding:2px;border:none;background:none;cursor:pointer;border-radius:8px;line-height:0;
+  outline:1px solid transparent}
+.sp-cell img{width:30px;height:30px;object-fit:contain}
+.sp-cell:hover{background:rgba(255,255,255,.08)}
+.sp-cell.on{outline:2px solid var(--accent);background:rgba(168,130,255,.18)}
+.sp-extra{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.sp-line{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
+.sp-line label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--text)}
+.sp-line input[type=checkbox]{accent-color:var(--accent)}
 .sum-wrap{padding:12px 16px 18px;overflow:auto;max-height:calc(88vh - 54px)}
 .sum-fold{border:1px solid var(--border);border-radius:10px;margin-bottom:10px;background:var(--panel2)}
 .sum-fold>summary{cursor:pointer;padding:9px 12px;font-size:13px;list-style:none;display:flex;align-items:center;gap:6px}
@@ -544,8 +573,9 @@ html[lang="en"] .ba-rowlabel{min-width:46px;width:auto}
           <button class="primary" id="btnAdd">+ 录入装备</button>
           <button class="primary" id="btnLibSummary">装备汇总</button>
         </div>
-        <div class="frow">
-          <div class="grp grow" id="skillFilter"><label>技能</label></div>
+        <div class="frow fskill">
+          <label class="flabel">技能</label>
+          <div class="grp grow" id="skillFilter"></div>
         </div>
         <div class="frow">
           <div class="grp grow" id="libDrinkFilter"><label>饮料</label></div>
@@ -580,10 +610,13 @@ html[lang="en"] .ba-rowlabel{min-width:46px;width:auto}
         <div class="frow">
           <div class="grp" id="doneSlotFilter"><label>部位</label></div>
           <button class="ghost" id="btnDoneLayout">按部位分块</button>
-          <div class="grp grow" id="doneSkillFilter"><label>技能</label></div>
           <input type="text" id="doneSearch" placeholder="搜索装备名…" style="width:180px">
           <button class="ghost" id="doneSearchClear">清空</button>
           <button class="primary" id="btnSummary">装备汇总</button>
+        </div>
+        <div class="frow fskill">
+          <label class="flabel">技能</label>
+          <div class="grp grow" id="doneSkillFilter"></div>
         </div>
       </div>
       <div class="bar">
@@ -605,7 +638,7 @@ html[lang="en"] .ba-rowlabel{min-width:46px;width:auto}
           <button class="primary" id="btnGlImport">导入 gear json</button>
           <input type="file" id="gearFileLib" accept=".json,application/json" hidden>
         </div>
-        <div class="frow"><div class="grp grow" id="glSkillFilter"><label>技能</label></div></div>
+        <div class="frow fskill"><label class="flabel">技能</label><div class="grp grow" id="glSkillFilter"></div></div>
         <div class="frow"><div class="grp grow" id="glBrandFilter"><label>品牌</label></div></div>
       </div>
       <div class="grid" id="glGrid"></div>
@@ -620,6 +653,15 @@ html[lang="en"] .ba-rowlabel{min-width:46px;width:auto}
           <input type="number" id="expPerMatch" min="100" max="10000" step="50" value="1000" style="width:110px">
           <label>经验</label>
         </div>
+      </div>
+      <div class="block">
+        <h3>路线偏好</h3>
+        <div class="bar" style="margin-bottom:6px">
+          <label>碎片替换惩罚</label>
+          <input type="number" id="chunkPenalty" min="0" max="30" step="1" value="5" style="width:80px">
+          <span class="hint">步</span>
+        </div>
+        <div class="hint">规划路线时，一次碎片替换相当于多走这么多步。默认 5 表示：只有当用碎片能省下 5 步以上时才会选它。</div>
       </div>
       <div class="block">
         <h3>主题 / Theme</h3>
@@ -813,6 +855,13 @@ const FEET_ONLY = ['SuperJumpSign_Hide','SomersaultLanding','ObjectEffect_Up'];
 const MAIN_ONLY = [...HEAD_ONLY, ...BODY_ONLY, ...FEET_ONLY];
 const ALL_POOL = SKILLS.map(s => s[0]);
 const SUB_POOL = ALL_POOL.filter(id => id !== 'Unknown' && !MAIN_ONLY.includes(id));
+/* 主技能专属：按部位分组用于筛选分区显示，ExSkillDouble（追加装备能力增倍）平时不会出现在装备上，剔除 */
+const MAIN_GROUPS = [
+  { key: 'head', label: '头', ids: HEAD_ONLY },
+  { key: 'body', label: '身', ids: BODY_ONLY.filter(id => id !== 'ExSkillDouble') },
+  { key: 'feet', label: '脚', ids: FEET_ONLY }
+];
+const MAIN_ONLY_VISIBLE = MAIN_GROUPS.reduce((a, g) => a.concat(g.ids), []);
 function mainPool(slot){
   if(slot === '头') return ALL_POOL.filter(id => !BODY_ONLY.includes(id) && !FEET_ONLY.includes(id));
   if(slot === '身') return ALL_POOL.filter(id => !HEAD_ONLY.includes(id) && !FEET_ONLY.includes(id));
@@ -854,7 +903,9 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;
 const stepDone = s => !!s.ok;
 const allDone = g => g.steps.length > 0 && g.steps.every(stepDone);
 const skillTitle = id => {
-  if (!id) return (window.I18N && I18N.lang !== 'zh') ? 'not planned' : '未规划';
+  if (!id || id === 'Unknown') {
+    return (window.I18N && I18N.lang !== 'zh') ? 'Any' : '不限';
+  }
   const en = window.I18N && I18N.skill(id);
   if (en) return en;
   return SK[id] ? SK[id].cn : ((window.I18N && I18N.lang !== 'zh') ? 'not planned' : '未规划');
@@ -936,12 +987,34 @@ function renderSlotChips(el, set, name){
     el.insertAdjacentHTML('beforeend', chipHtml(en2 ? en : zh, set.has(zh), `data-${name}="${zh}"`)));
 }
 function renderSkillChips(el, set, name){
-  el.querySelectorAll('.chip').forEach(c => c.remove());
-  SKILLS.forEach(([id,cn,short]) => {
-    const label = (window.I18N && I18N.skill(id)) || short;
-    el.insertAdjacentHTML('beforeend',
-      chipHtml(label, set.has(id), `data-${name}="${id}"`, assetUrl('skill', id + '.png')));
+  el.querySelectorAll('.chip, .chip-div, .chip-row').forEach(c => c.remove());
+  const en = window.I18N && I18N.lang !== 'zh';
+  const mk = (id, short) => {
+    const label = (window.I18N && I18N.skill(id)) || short || id;
+    return chipHtml(label, set.has(id), `data-${name}="${id}"`, assetUrl('skill', id + '.png'));
+  };
+
+  /* 第一行：问号 + 全部通用技能 */
+  const row1 = document.createElement('div');
+  row1.className = 'chip-row';
+  row1.innerHTML = mk('Unknown', en ? 'Unknown' : '未知');
+  SKILLS.forEach(([id, cn, short]) => {
+    if (id === 'Unknown' || MAIN_ONLY.includes(id)) return;
+    row1.insertAdjacentHTML('beforeend', mk(id, short));
   });
+  el.appendChild(row1);
+
+  /* 第二行：专属大技能，按头 / 身 / 脚用竖线分区 */
+  const row2 = document.createElement('div');
+  row2.className = 'chip-row';
+  MAIN_GROUPS.forEach((grp, gi) => {
+    if (gi) row2.insertAdjacentHTML('beforeend', '<span class="chip-div"></span>');
+    grp.ids.forEach(id => {
+      const sk = SKILLS.find(x => x[0] === id);
+      if (sk) row2.insertAdjacentHTML('beforeend', mk(id, sk[2]));
+    });
+  });
+  el.appendChild(row2);
 }
 
 /* ---------------- 装备库 ---------------- */
@@ -1118,6 +1191,37 @@ function gearImg(g, cls) {
     esc(window.I18N && I18N.lang !== 'zh' ? I18N.nGear(g.name) : g.name) + '" alt="">';
 }
 
+
+/* 内联技能选择条：anchor 下面展开，点一个技能就回填并收起
+   rows: [{ids:[...]}] 或 [{groups:[{ids:[...]},...]}] */
+function inlineSkillBar(anchor, rows, onPick){
+  document.querySelectorAll('.inline-skillbar').forEach(el => el.remove());
+  const bar = document.createElement('div');
+  bar.className = 'inline-skillbar';
+  rows.forEach(row => {
+    const line = document.createElement('div');
+    line.className = 'sp-row';
+    const groups = row.groups || [{ ids: row.ids || row }];
+    line.innerHTML = groups.map((g, gi) =>
+      (gi ? '<span class="sp-div"></span>' : '') +
+      '<div class="sp-group">' + (g.ids || []).map(id =>
+        `<button class="sp-cell" data-isb="${id}" title="${esc(skillTitle(id))}">
+           <img src="${assetUrl('skill', id === 'Unknown' ? 'Unknown' : id)}.png"></button>`
+      ).join('') + '</div>'
+    ).join('');
+    bar.appendChild(line);
+  });
+  anchor.insertAdjacentElement('afterend', bar);
+  bar.addEventListener('click', e => {
+    const b = e.target.closest('[data-isb]');
+    if (!b) return;
+    const id = b.dataset.isb;
+    /* 问号代表「不限」，回填 null */
+    onPick(id === 'Unknown' ? null : id);
+  });
+  return bar;
+}
+
 /* 从装备库里查这件装备的品牌（待完成/已完成只存名字和部位） */
 function gearBrandOf(g) {
   if (!window.GEAR_DATA) return null;
@@ -1157,6 +1261,10 @@ function todoLayoutBlock(title, items, renderItem){
     order.map(sl => `<div class="todocol"><div class="todocolhead">${sl}<span class="cnt">${(cols[sl]||[]).length}</span></div>` +
       ((cols[sl]||[]).length ? (cols[sl]||[]).map(renderItem).join('') : '<div class="emptyhint">—</div>') +
       `</div>`).join('') + `</div></div>`;
+}
+function chunkPenalty(){
+  var v = parseInt(localStorage.getItem('splat3_chunk_penalty') || '5', 10);
+  return isNaN(v) ? 5 : Math.max(0, Math.min(30, v));
 }
 function expPerMatch(){
   var v = 1000;
@@ -1725,6 +1833,16 @@ document.addEventListener('change', e => {
 $('#search').oninput = e => { S.search = e.target.value.trim(); renderLib(); };
 $('#btnClearFilter').onclick = () => { S.libSlots.clear(); S.libSkills.clear(); S.libDrinks.clear(); S.search=''; $('#search').value=''; render(); };
 $('#btnCircleClear').onclick = () => { S.circles = [2,2,2,2]; render(); };
+(function(){
+  var el = $('#chunkPenalty');
+  if (el) {
+    el.value = chunkPenalty();
+    el.addEventListener('change', function(){
+      localStorage.setItem('splat3_chunk_penalty', String(Math.max(0, Math.min(30, +el.value || 0))));
+      if (window.CALC && CALC.refreshRoutes) CALC.refreshRoutes();
+    });
+  }
+})();
 
 /* ---------------- 录入 / 编辑弹窗 ---------------- */
 function openPicker(){
@@ -2189,12 +2307,13 @@ if(location.hash === '#add') setTimeout(openPicker, 150);
 <script>try{window.GEAR_DATA&&GEAR_DATA.ensureBaked();}catch(e){}</script>
 <script src="personal/seedkey.js" onerror="window.__noSeedKey=1"></script>
 <script src="data/seedkey.js"></script>
+<script src="data/skill-picker.js?v=1"></script>
 <script src="data/summary-custom.js?v=1"></script>
 <script src="data/summary.js?v=1"></script>
-<script src="data/calc.js?v=4"></script>
+<script src="data/calc.js?v=8"></script>
 <script src="data/settings.js?v=4"></script>
-<script src="data/gearlib.js?v=4"></script>
-<script src="data/seed-extra.js?v=4"></script>
+<script src="data/gearlib.js?v=5"></script>
+<script src="data/seed-extra.js?v=8"></script>
 <script src="data/i18n.js"></script>
 <script>
 (function(){
