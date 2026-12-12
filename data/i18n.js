@@ -399,7 +399,24 @@
   document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en';
 
   document.addEventListener('DOMContentLoaded', function () {
-    var sel = document.getElementById('langSelect');
+    /* 页脚免责声明随语言切换 */
+  (function translateFooter() {
+    var dict = {
+      'footer.dataSource': { zh: '数据来源', en: 'Data sourced from' },
+      'footer.and': { zh: '与', en: '&' },
+      'footer.disclaimer': {
+        zh: '本站与任天堂无关，所有游戏素材归各自权利人所有。',
+        en: 'This website is not affiliated with Nintendo. All game-related assets belong to their respective owners.'
+      }
+    };
+    document.querySelectorAll('[data-i18n]').forEach(function (el) {
+      var key = el.getAttribute('data-i18n');
+      var v = dict[key];
+      if (v && v[LANG]) el.textContent = v[LANG];
+    });
+  })();
+
+  var sel = document.getElementById('langSelect');
     if (sel) {
       sel.value = LANG;
       sel.addEventListener('change', function () {
