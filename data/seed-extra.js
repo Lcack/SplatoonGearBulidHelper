@@ -49,13 +49,7 @@
     return C.nextRoll(seed, brandId, drink);
   }
 
-  /* 时间线：种子是一条线性序列 s0 → s1 → s2 …
-     不喝饮料：走一步（s_i → s_i+1）
-     喝饮料：跳一步（s_i → s_i+2）
-     所以所有路线最终都落在同一条序列上，不会分叉成树。 */
-  /* 时间线：种子序列是一条直线，14 种饮料券各对应一次「跳过一格」。
-     不喝 = 蓝色实线，连到下一个矩形左侧的连接点；
-     喝 = 14 条红色细线，从矩形内部出发、被矩形遮挡，收束到再下一个矩形的连接点。 */
+  /* 不喝或饮料命中时推进一格，饮料未命中时推进两格。 */
   function renderTimeline(container, st) {
     if (!st || st.seed == null || !st.brandId) {
       container.innerHTML = '<div class="hint">先填种子和装备。</div>';
@@ -64,7 +58,9 @@
     var drinks = (C.G && C.G.wheel) ? C.G.wheel.slice() : [];
     /* 展示的步数跟随「技能槽数量」设置 */
     var N = Math.max(1, Math.min(20, Number(st.slots) || 10));
-    var seeds = [st.seed >>> 0];
+    var start = st.seed >>> 0;
+    for (var offset = 0; offset < st.start; offset++) start = C.advance(start);
+    var seeds = [start];
     for (var i = 1; i <= N + 2; i++) seeds.push(C.advance(seeds[i - 1]));
 
     function rollAt(seed, drink) {
@@ -160,7 +156,7 @@
     return s ? (s.short || s.name || id) : id;
   }
 
-  /* 与「最优装备筛选」完全一致的评分：代价 = 起始推进 + 每步操作 + 碎片×惩罚。
+  /* 与「最优装备筛选」完全一致的评分：代价 = 起始推进 + 抽取次数 + 碎片惩罚。
      逐槽可选饮料券，每步可以换不同的券。返回若干条候选供挑选。 */
   function findRoute(st, target, allowChunks, gear, fixedOrder) {
     /* 空位（问号）不参与计算：只按已选定的技能个数算路径 */
@@ -168,7 +164,6 @@
     if (!target.length) return [];
     var brandId = st.brandId;
     var opts = [null].concat(st.drinks && st.drinks.length ? st.drinks : []);
-    var curSubs = (gear && gear.subs) || [];
     var need = target.length;
     var maxScan = 40;
     /* 每个目标技能需要几个（1.3 是同一个技能三次） */
@@ -187,8 +182,8 @@
       var cost = advanceN, drinks = 0, chunks = 0;
       var added = {}, kinds = {};
       steps.forEach(function (x) {
-        cost += 1;
         if (x.t === 'draw') {
+          cost += 1;
           if (x.drink) { drinks++; kinds[x.drink] = 1; }
         } else {
           var k2 = x.skill;
@@ -246,8 +241,8 @@
           nh++;
           if (fixedOrder) nextMatched = matched;
         } else if (allowChunks && needSkill) {
-          var cur = curSubs[advanceN + i] || null;
-          ns.push({ t: cur ? 'chunk_replace' : 'chunk', skill: needSkill, replace: drawn });
+          // 上一步已经抽到了技能，此处替换该槽，不再额外占用一个槽。
+          ns.push({ t: 'chunk_replace', skill: needSkill, replace: drawn });
           if (!fixedOrder) {
             nextMatched = {};
             for (var mk2 in matched) nextMatched[mk2] = matched[mk2];
@@ -326,6 +321,7 @@
         window.inlineSkillBar(anchor, [{ ids: ['Unknown'].concat(SUB_POOL) }], function (v) {
           if (writeAt > 2) return;
           plannerState.subs[writeAt] = v || null;
+          $('#plOut').innerHTML = '';
           /* 只刷新圆圈图标，不重建整块，否则展开的技能条会被冲掉 */
           $$('[data-plc]').forEach(function (btn) {
             var i2 = +btn.dataset.plc;
@@ -344,10 +340,11 @@
       });
     });
     var pc = $('#plChunks');
-    if (pc) pc.addEventListener('change', function () { plannerChunks = pc.checked; });
+    if (pc) pc.addEventListener('change', function () { plannerChunks = pc.checked; $('#plOut').innerHTML = ''; });
     var pf = $('#plFixed');
     if (pf) pf.addEventListener('change', function () {
       plannerState.fixedOrder = pf.checked;
+      $('#plOut').innerHTML = '';
     });
     $('#plGo').addEventListener('click', function () {
       var target = plannerState.subs.map(function (x) { return x === 'Unknown' ? null : x; })
@@ -410,7 +407,7 @@
           if (!g) { alert('找不到装备'); return; }
           var route = routes[+b.dataset.route];
           CALC.showAddTodo({
-            gear: g, advance: route.advance, drink: route.drink || null, mainOnly: false,
+            gear: { ...g, seed: st.seed }, advance: route.advance, drink: route.drink || null, mainOnly: false,
             targetSubs: target.filter(Boolean),
             steps: route.steps.map(function (s) {
               return { t: s.t, skill: s.skill, replace: s.replace || null, drink: s.drink || null };

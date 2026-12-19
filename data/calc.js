@@ -1,4 +1,4 @@
-/* 配装分析 / 对物伤害 / 对枪对比 / 种子预测
+/* 配装分析 / 对物分析 / 对枪分析 / 种子预测
  * 依赖：index.html 内的全局 SK、SKILLS、img，以及 data/game_data.js 的 GAME_DATA
  * 数据来源：Splatoon 3 12.0 解包（见 data/source），生成脚本 scripts/build_game_data.py
  */
@@ -24,18 +24,18 @@
     return '<img class="skico" src="' + assetUrl('skill', key + '.png') + '" title="' + esc(title) + '" style="width:' + (size || 22) + 'px;height:' + (size || 22) + 'px">';
   }
   var TYPE_ICON = {
-    Shooter: 0, Blaster: 1, Roller: 2, Brush: 3, Charger: 4,
-    Slosher: 5, Spinner: 6, Maneuver: 7, Shelter: 8, Stringer: 9, Saber: 10
+    Shooter: 0, Blaster: 1, Roller: 5, Brush: 6, Charger: 4,
+    Slosher: 7, Spinner: 3, Maneuver: 2, Shelter: 8, Stringer: 9, Saber: 10
   };
   function wicon(file, size, title) {
     if (!file) return '';
     return '<img class="wico" src="' + (file.indexOf('Wsp_') === 0 ? assetUrl('weapon', file) : assetUrl('subspe', file)) + '" title="' + esc(title || '') +
       '" onerror="this.style.visibility=\'hidden\'" style="width:' + (size || 34) + 'px;height:' + (size || 34) + 'px">';
   }
-  function mainWeaponIcon(w, size) {
+  function mainWeaponIcon(w, size, title) {
     if (!w) return '';
     return '<img class="wico" src="' + assetUrl('weapon_flat', 'Path_Wst_' + w.row + '.png') +
-      '" title="' + esc(weaponDisplayName(w)) + '" onerror="this.style.visibility=\'hidden\'" style="width:' + (size || 34) + 'px;height:' + (size || 34) + 'px">';
+      '" title="' + esc(title || weaponDisplayName(w)) + '" onerror="this.style.visibility=\'hidden\'" style="width:' + (size || 34) + 'px;height:' + (size || 34) + 'px">';
   }
   function subWeaponIcon(w, size) { return w && w.sub && w.sub.key ? wicon('Wsb_' + w.sub.key + '00.png', size, subDisplayName(w)) : ''; }
   function specialWeaponIcon(w, size) { return w && w.special && w.special.key ? wicon('Wsp_' + w.special.key + '00.png', size, specialDisplayName(w)) : ''; }
@@ -104,80 +104,6 @@
     }
     return null;
   }
-  // 递归收集同名数值键的所有取值（不同武器类型的伤害字段名不同）
-  function collectNums(node, key, out) {
-    out = out || [];
-    if (!node || typeof node !== 'object') return out;
-    for (var k in node) {
-      if (!Object.prototype.hasOwnProperty.call(node, k)) continue;
-      var v = node[k];
-      if (k === key && typeof v === 'number') out.push(v);
-      else if (v && typeof v === 'object') collectNums(v, key, out);
-    }
-    return out;
-  }
-  function maxOf(arr) { return arr && arr.length ? Math.max.apply(null, arr) : null; }
-  function firstNum() {
-    for (var i = 0; i < arguments.length; i++) if (arguments[i] != null && !isNaN(arguments[i])) return arguments[i];
-    return null;
-  }
-  function weaponCtx(w) {
-    var p = w && w.paramKey ? G.weaponParams[w.paramKey] : null;
-    if (!p) return {};
-    var dmgWrap = deepFind(p, 'DamageParam');
-    var dmg = (dmgWrap && dmgWrap.DamageParam) || {};
-    var wp = deepFind(p, 'InkConsume') || {};
-    var mv = deepFind(p, 'SpawnSpeed') || {};
-    var body = deepFind(p, 'BodyParam') || {};
-    // 不同武器类型伤害字段名不同，按优先级取最大值
-    var maxRaw = firstNum(
-      maxOf(collectNums(p, 'ValueMax')),
-      maxOf(collectNums(p, 'DamageMaxValue')),
-      maxOf(collectNums(p, 'ValueFullCharge')),
-      maxOf(collectNums(p, 'DamageValue')),
-      maxOf(collectNums(p, 'HitDamage')),
-      maxOf(collectNums(p, 'DirectHitDamageMax')),
-      body.Damage
-    );
-    var minRaw = firstNum(
-      maxOf(collectNums(p, 'ValueMin')),
-      maxOf(collectNums(p, 'DamageMinValue')),
-      maxOf(collectNums(p, 'ValueMinCharge')),
-      maxOf(collectNums(p, 'DirectHitDamageMin')),
-      body.Damage
-    );
-    return {
-      w: w,
-      params: p,
-      damageMax: maxRaw != null ? maxRaw / 10 : null,
-      damageMin: minRaw != null ? minRaw / 10 : null,
-      reduceStart: dmg.ReduceStartFrame,
-      reduceEnd: dmg.ReduceEndFrame,
-      inkConsume: wp.InkConsume != null ? wp.InkConsume : (deepFind(p, 'InkConsumeFullCharge') || {}).InkConsumeFullCharge,
-      moveSpeed: (deepFind(p, 'MoveSpeed') || {}).MoveSpeed,
-      speedType: (deepFind(p, 'WeaponSpeedType') || {}).WeaponSpeedType || 'Normal',
-      spawnSpeed: mv.SpawnSpeed,
-      straightFrames: mv.GoStraightToBrakeStateFrame,
-      straightEndSpeed: mv.GoStraightStateEndMaxSpeed,
-      freeGravity: mv.FreeGravity
-    };
-  }
-
-  /* ================= 通用：AP → 效果值 ================= */
-  function apToPct(ap) { return Math.min(3.3 * ap - 0.027 * ap * ap, 100) / 100; }
-  function lerpN(p, s) {
-    if (Math.abs(s - 0.5) < 0.0005) return p;
-    if (p === 0 || p === 1) return p;
-    return Math.exp(-1 * ((Math.log(p) * Math.log(s)) / Math.log(2)));
-  }
-  function effectValue(key, ap, override) {
-    var v = override || G.abilityValues[key];
-    if (!v) return null;
-    var high = v[0], mid = v[1], low = v[2];
-    var slope = (mid === low) ? 0 : (mid - low) / (high - low);
-    var p = apToPct(ap);
-    return low + (high - low) * lerpN(slope, p);
-  }
   var AP_MAIN = 10, AP_SUB = 3;
 
   /* ================= 种子 ================= */
@@ -212,11 +138,6 @@
     return null;
   }
 
-  /* 种子推进规则（用 splat3seedchecker 的 wasm get_seed_after_roll 实测确认）：
-     不喝饮料：推进 1 步
-     喝饮料  ：推进 2 步
-     连续两次喝饮料为 4 步、喝+不喝为 3 步，即每喝一次多走一格。
-     喝饮料不引入任何随机性：它只是把序列向前多推一格，技能仍然完全由种子决定。 */
   /* 取自 splat3seedchecker 技术细节页的官方伪代码：
        uint32_t get_ability(seed, brand, drink) {
            seed = advance_seed(seed);
@@ -251,209 +172,90 @@
     return out;
   }
 
-  /* ================= 对物伤害 ================= */
-  var OBJECTS = [
-    { key: 'Wsb_Shield', name: '洒墨墙', nameEn: 'Splash Wall', hp: 500, icon: 'Wsb_Shield00' },
-    { key: 'NiceBall_Armor', name: '赞气弹装甲', nameEn: 'Booyah Bomb Armor', hp: 470, icon: 'Wsp_SpNiceBall00' },
-    { key: 'ShockSonar', name: '声呐', nameEn: 'Wave Breaker', hp: 480, icon: 'Wsp_SpShockSonar00' },
-    { key: 'GreatBarrier_Barrier', name: '大泡泡屏障', nameEn: 'Big Bubbler', hp: 3072, icon: 'Wsp_SpGreatBarrier00', spu: 'field' },
-    { key: 'GreatBarrier_WeakPoint', name: '大泡泡弱点', nameEn: 'Big Bubbler Weak Point', hp: 1536, icon: 'Wsp_SpGreatBarrier01', spu: 'device' },
-    { key: 'Wsb_Sprinkler', name: '洒墨器', nameEn: 'Sprinkler', hp: 120, icon: 'Wsb_Sprinkler00' },
-    { key: 'Wsb_Flag', name: '跳跃信标', nameEn: 'Squid Beakon', hp: 120, icon: 'Wsb_Beacon00' },
-    { key: 'Bomb_TorpedoBullet', name: '鱼雷', nameEn: 'Torpedo', hp: 20, icon: 'Wsb_Bomb_Torpedo00' },
-    { key: 'Decoy', name: '诱饵', nameEn: 'Super Chump', hp: 60, icon: 'Wsp_SpFirework00' },
-    { key: 'BulletPogo', name: '三重龙卷风', nameEn: 'Triple Splashdown', hp: 100, icon: 'Wsp_SpPogo00' },
-    { key: 'Chariot', name: '螃蟹坦克', nameEn: 'Crab Tank', hp: 500, icon: 'Wsp_SpChariot00' },
-    { key: 'Gachihoko_Barrier', name: '鱼虎屏障', nameEn: 'Rainmaker Shield', hp: 1000, icon: 'Wsp_SpGachihoko00' },
-    { key: 'BlowerInhale', name: '吸墨机', nameEn: 'Ink Vac', hp: 1200, icon: 'Wsp_SpBlower00' },
-    { key: 'BulletUmbrellaCanopyNormal', name: '遮阳伞伞面', nameEn: 'Splat Brella Canopy', hp: 500, icon: 'Path_Wst_Shelter_Normal_00' },
-    { key: 'BulletUmbrellaCanopyNormal_Launched', name: '遮阳伞（发射）', nameEn: 'Splat Brella (launched)', hp: 1000, icon: 'Path_Wst_Shelter_Normal_00' },
-    { key: 'BulletUmbrellaCanopyWide', name: '帐篷伞伞面', nameEn: 'Tenta Brella Canopy', hp: 700, icon: 'Path_Wst_Shelter_Wide_00' },
-    { key: 'BulletUmbrellaCanopyWide_Launched', name: '帐篷伞（发射）', nameEn: 'Tenta Brella (launched)', hp: 1167, icon: 'Path_Wst_Shelter_Wide_00' },
-    { key: 'BulletUmbrellaCanopyCompact', name: '折叠伞伞面', nameEn: 'Undercover Brella Canopy', hp: 200, icon: 'Path_Wst_Shelter_Compact_00' },
-    { key: 'BulletShelterCanopyFocus', name: '雨伞伞面', nameEn: 'Recycled Brella Canopy', hp: 150, icon: 'Path_Wst_Shelter_Focus_00' },
-    { key: 'BulletShelterCanopyFocus_Launched', name: '雨伞（发射）', nameEn: 'Recycled Brella (launched)', hp: 250, icon: 'Path_Wst_Shelter_Focus_00' }
-  ];
-
-  // 大泡泡的 HP 随「提升特殊武器性能」变化，三值来自解包的 MaxFieldHP / MaxHP
-  function barrierHp(spuAp) {
-    var sp = (G.specialParams && G.specialParams['SpGreatBarrier']) || {};
-    var f = deepFind(sp, 'MaxFieldHP');
-    var d = deepFind(sp, 'MaxHP');
-    var field = f && f.MaxFieldHP ? effectValue('MaxFieldHP', spuAp, [f.MaxFieldHP.High, f.MaxFieldHP.Mid, f.MaxFieldHP.Low]) : null;
-    var device = d && d.MaxHP ? effectValue('MaxHP', spuAp, [d.MaxHP.High, d.MaxHP.Mid, d.MaxHP.Low]) : null;
-    return {
-      field: field != null ? Math.round(field / 10) : 3072,
-      device: device != null ? Math.round(device / 10) : 1536
-    };
-  }
-
-  function senderIcon(file, size) {
-    var dir = file.indexOf('Path_') === 0 ? 'weapon-flat' : 'weapon-icons';
-    return '<img class="objico" src="assets/' + dir + '/' + encodeURIComponent(file) + '.png" onerror="this.style.visibility=\'hidden\'" style="width:' + (size || 26) + 'px;height:' + (size || 26) + 'px">';
-  }
-
-  var _objIdx = null;
-  // sendou 的 object-dmg.json 按 splId 索引，优先使用
-  function sendouRates(w) {
-    if (_objIdx === null) {
-      _objIdx = {};
-      var src = window.SENDOU_OBJDMG;
-      if (src) {
-        Object.keys(src).forEach(function (k) {
-          var e = src[k];
-          (e.mainWeaponIds || []).forEach(function (id) { _objIdx[id] = e.rates || []; });
-        });
-      }
+  /* ================= 对物分析 ================= */
+  const A = window.GearAnalysis, D = window.ANALYZER_DATA;
+  const english = () => window.I18N && I18N.lang !== 'zh';
+  const lang = (cn,en) => english() ? en : cn;
+  const targets = {
+    Chariot:['螃蟹坦克','Crab Tank','SpChariot'],
+    NiceBall_Armor:['赞气弹装甲','Booyah Bomb armor','SpNiceBall'],
+    ShockSonar:['弹跳声呐','Wave Breaker','SpShockSonar'],
+    GreatBarrier_Barrier:['巨大防护罩 · 屏障','Big Bubbler shield','SpGreatBarrier'],
+    GreatBarrier_WeakPoint:['巨大防护罩 · 弱点','Big Bubbler weak point','SpGreatBarrier'],
+    BlowerInhale:['吸墨机 · 吸入','Ink Vac inhale','SpBlower'],
+    Decoy:['诱饵烟花','Super Chump','SpFirework'],
+    BulletPogo:['终极着陆','Triple Splashdown','SpPogo'],
+    Gachihoko_Barrier:['真格鱼虎屏障','Rainmaker shield','SpGachihoko'],
+    Wsb_Flag:['跳跃信标','Squid Beakon','Beacon'],
+    Wsb_Shield:['斯普拉防护墙','Splash Wall','Shield'],
+    Wsb_Sprinkler:['洒墨器','Sprinkler','Sprinkler'],
+    Bomb_TorpedoBullet:['鱼雷','Torpedo','Bomb_Torpedo'],
+    BulletUmbrellaCanopyCompact:6020, BulletUmbrellaCanopyNormal:6000,
+    BulletUmbrellaCanopyWide:6010, BulletShelterCanopyFocus:6030
+  };
+  function targetCell(key) {
+    const spec=targets[key.replace('_Launched','')];
+    if(typeof spec==='number'){
+      const w=G.weapons.find(w=>w.id===spec);
+      const suffix=key.endsWith('_Launched') ? lang(' · 伞面发射后',' · launched') : lang(' · 伞面',' · canopy');
+      const label=spec===6030 ? lang('24式可替换伞','Recycled Brella 24') : weaponDisplayName(w);
+      return mainWeaponIcon(w,30,label)+esc(label+suffix);
     }
-    return _objIdx[w.id] || null;
+    const file=(/^Sp[A-Z]/.test(spec[2])?'Wsp_':'Wsb_')+spec[2]+'00.png';
+    return wicon(file,26,spec[0])+esc(lang(spec[0],spec[1]));
   }
-
-  function objectDamage(w, useMin, oeMul, spuAp, subAp) {
-    var ctx = weaponCtx(w);
-    var rates = (w && G.objectRates[w.damageRow]) || {};
-    var sRates = sendouRates(w);
-    var sMap = null;
-    if (sRates) {
-      sMap = {};
-      sRates.forEach(function (r) { sMap[r.target] = r.rate; });
-    }
-    var dmg = useMin ? ctx.damageMin : ctx.damageMax;
-    if (dmg == null) return null;
-    var bh = barrierHp(spuAp || 0);
-    return OBJECTS.map(function (o) {
-      var r = sMap ? (sMap[o.key] != null ? sMap[o.key] : 1) : (rates[o.key] != null ? rates[o.key] : 1);
-      var hp = o.hp;
-      if (o.spu === 'field') hp = bh.field;
-      if (o.spu === 'device') hp = bh.device;
-      var per = dmg * r * oeMul;
-      return {
-        obj: o, rate: r, hp: hp,
-        dmg: per,
-        htd: per > 0 ? Math.ceil(hp / per) : '—'
-      };
-    });
-  }
-
-  function objName(o) {
-    if (window.I18N && I18N.lang !== 'zh') return o.nameEn || o.name;
-    return o.name;
-  }
-
   function renderObject() {
-    var root = $('#calcObjectBody');
-    if (!root) return;
-    var def = G.weapons.filter(function (x) { return x.row === 'Shooter_Normal_00'; })[0] || G.weapons[0];
-    root.innerHTML =
-      '<div class="bar col">' +
-      '<div class="frow"><label>武器</label>' + wselHtml('coWeapon', def.id) + '</div>' +
-      '<div class="frow">' +
-      '<div class="grp"><label>伤害类型</label>' +
-      '<div class="seg" id="coMode"><button class="on" data-mode="max">' + T('最大值') + '</button><button data-mode="min">' + T('最小值') + '</button></div></div>' +
-      '<div class="grp"><label class="switchline"><input type="checkbox" id="coObjectUp"> 装备</label>' +
-      '<img class="objico" src="' + assetUrl('skill', 'ObjectEffect_Up.png') + '" style="width:24px;height:24px" title="' + esc(skillFullName('ObjectEffect_Up')) + '"></div>' +
-      '<div class="grp"><label>' + T('敌方强化 AP') + '</label><input type="number" id="coEnemyAp" value="0" min="0" max="57" style="width:70px"></div>' +
-      '</div></div>' +
-      '<div id="coOut" class="calc-out"></div>';
-    bindWsel('coWeapon', function () { updateObject(); });
-    ['coObjectUp', 'coEnemyAp'].forEach(function (id) {
-      var el = $('#' + id);
-      if (el) el.addEventListener('change', updateObject);
-    });
-    $$('#coMode button').forEach(function (b) {
-      b.addEventListener('click', function () {
-        $$('#coMode button').forEach(function (x) { x.classList.remove('on'); });
-        b.classList.add('on');
-        updateObject();
-      });
-    });
-    updateObject();
-  }
-
-  function updateObject() {
-    var w = G.weapons.filter(function (x) { return String(x.id) === String($('#coWeapon').dataset.value); })[0];
-    if (!w) return;
-    var useMin = $('#coMode button.on').dataset.mode === 'min';
-    var objectUp = $('#coObjectUp').checked;
-    var enemyAp = Math.max(0, Math.min(57, +$('#coEnemyAp').value || 0));
-    var spuAp = enemyAp, bruAp = enemyAp;
-    var oeRates = G.objectRates['ObjectEffect_Up'] || {};
-    var ctx = weaponCtx(w);
-
-    function oeFor(objKey) {
-      if (!objectUp) return 1;
-      var full = oeRates[objKey] != null ? oeRates[objKey] : 1;
-      var t = Math.min(1, apToPct(10) / apToPct(10)); // 主技能 10 AP 视为满效果
-      return 1 + (full - 1) * t;
+    const root=$('#calcObjectBody');
+    const id=localStorage.getItem(WEAPON_KEY)||40;
+    root.innerHTML='<div class="bar col"><div class="frow"><label>武器</label>'+wselHtml('coWeapon',id)+
+      '<div class="seg" id="coSources"></div></div><div class="frow">'+
+      '<label for="coMode">伤害类型</label><select id="coMode"></select>'+
+      '<label for="coEnemyAp">'+skillIcon('SpecialSpec_Up',20)+lang(' 对方特殊武器性能 AP',' Enemy Special Power Up AP')+'</label>'+
+      '<input type="number" id="coEnemyAp" value="0" min="0" max="57">'+
+      '<label for="coSubAp">'+skillIcon('SubSpec_Up',20)+lang(' 对方副武器性能 AP',' Enemy Sub Power Up AP')+'</label>'+
+      '<input type="number" id="coSubAp" value="0" min="0" max="57"></div></div><div id="coOut"></div>';
+    let key;
+    const source = k => {
+      key=k;
+      $$('#coSources button').forEach(b=>b.classList.toggle('on',b.dataset.source===k));
+      $('#coMode').innerHTML=D.objects[k].map((profile,i)=>
+        '<option value="'+i+'">'+esc(A.damageLabel(profile.type,profile.distance))+
+        (profile.count>1?' ×'+profile.count:'')+'</option>').join('');
+      update();
+    };
+    function selectWeapon(){
+      const w=G.weapons.find(x=>String(x.id)===$('#coWeapon').dataset.value);
+      const kit=D.weapons[w.id];
+      const sources=[['M'+kit.base,mainWeaponIcon(w,26),weaponDisplayName(w)],
+        ['S'+kit.sub,subWeaponIcon(w,24),subDisplayName(w)],['P'+kit.sp,specialWeaponIcon(w,24),specialDisplayName(w)]];
+      $('#coSources').innerHTML=sources.filter(([k])=>D.objects[k]?.length).map(([k,icon,name])=>
+        '<button data-source="'+k+'">'+icon+' '+esc(name)+'</button>').join('');
+      $$('#coSources button').forEach(b=>b.onclick=()=>source(b.dataset.source));
+      source(sources[0][0]);
     }
-
-    var rows = objectDamage(w, useMin, 1, spuAp, bruAp);
-    if (!rows) {
-      $('#coOut').innerHTML = '<div class="hint">该武器没有可解析的伤害参数。</div>';
-      return;
+    function update(){
+      const profile=D.objects[key][+$('#coMode').value];
+      const ap=id=>Math.max(0,Math.min(57,Math.floor(+$(id).value||0)));
+      const td=([damage,...rates],hp)=>'<td class="num">'+damage+' <span class="calc-rate">×'+rates.join(' / ×')+
+        '</span></td><td class="num">'+(damage>0?Math.ceil(hp/damage):'—')+'</td>';
+      $('#coOut').innerHTML='<table class="calc-table"><thead><tr><th>'+T('物体')+'</th><th>HP</th><th>'+
+        T('伤害')+'</th><th>'+lang('破坏次数','Hits')+'</th><th>'+skillIcon('ObjectEffect_Up',20)+' '+T('对物伤害')+
+        '</th><th>'+lang('对物破坏次数','Hits with Shredder')+'</th></tr></thead><tbody>'+
+        D.targets.map((name,i)=>{
+          const hp=D.curves[D.hp[name]][ap(name==='Wsb_Shield'?'#coSubAp':'#coEnemyAp')];
+          return '<tr data-target="'+name+'"><td><span class="objcell">'+targetCell(name)+'</span></td><td class="num">'+
+            (+hp.toFixed(2))+'</td>'+profile.values[i].map(d=>td(d,hp)).join('')+'</tr>';
+        }).join('')+'</tbody></table><div class="calc-note">'+lang(
+          '右侧两列为装备对物攻击力提升后的结果。组合伤害分别应用直击和爆炸倍率。破坏次数按未取整的耐久计算，— 表示无法造成伤害。',
+          'The last two columns include Object Shredder. Combined hits use separate direct and blast multipliers. — means no damage.')+'</div>';
     }
-    var hasSpu = rows.some(function (r) { return r.obj.spu; });
-
-    var html = rows.map(function (row) {
-      var oe = oeFor(row.obj.key);
-      var withOe = row.dmg * oe;
-      var htdOe = withOe > 0 ? Math.ceil(row.hp / withOe) : '—';
-      var oeMark = oe > 1.0001 ? ' <span class="calc-rate">×' + oe.toFixed(2) + '</span>' : '';
-      var rateMark = Math.abs(row.rate - 1) > 1e-9 ? ' <span class="calc-rate">×' + row.rate + '</span>' : '';
-      return '<tr>' +
-        '<td><span class="objcell">' + senderIcon(row.obj.icon) + '<span>' + esc(objName(row.obj)) +
-        ' <span class="calc-ap">' + row.hp + ' HP</span></span></span></td>' +
-        '<td class="num">' + row.dmg.toFixed(1) + '</td>' +
-        '<td class="num">' + row.htd + '</td>' +
-        '<td class="num">' + withOe.toFixed(1) + oeMark + rateMark + '</td>' +
-        '<td class="num">' + htdOe + '</td>' +
-        '</tr>';
-    }).join('');
-
-    $('#coOut').innerHTML =
-      '<div class="weapon-line">' + mainWeaponIcon(w, 40) + typeIcon(w.cat, 24) +
-      '<div class="weapon-line-text"><b>' + esc(weaponDisplayName(w)) + '</b><span class="hint">' +
-      T('伤害行') + ' ' + esc(w.damageRow) + ' · ' + T('面板伤害') + ' ' +
-      (ctx.damageMax != null ? ctx.damageMax.toFixed(1) : '—') +
-      (ctx.damageMin != null ? ' / ' + T('衰减') + ' ' + ctx.damageMin.toFixed(1) : '') +
-      ' · ' + T('当前显示') + ' ' + T(useMin ? '最小值' : '最大值') + '</span></div></div>' +
-      '<table class="calc-table"><thead><tr>' +
-      '<th>' + T('物体') + '</th><th>' + T('伤害') + '</th><th>' + T('弹数') + '</th><th>' + T('对物伤害') + '</th><th>' + T('对物弹数') + '</th>' +
-      '</tr></thead><tbody>' + html + '</tbody></table>' +
-      '<div class="calc-note">' +
-        ((window.I18N && I18N.lang !== 'zh')
-          ? 'Route cost = steps + chunk penalty; each slot may use a different drink ticket. '
-          : '路线代价 = 步数 + 碎片惩罚；每一步可以换用不同饮料券。') + T('伤害 = 面板伤害 × 对物倍率（sendou 的 object-dmg.json，未列出的按 1.0）。对物栏按「提升对物体攻击力」主技能（10 AP）计算。') +
-      (hasSpu ? T('大泡泡的血量随敌方 SP 强 AP 变化（') + barrierHp(spuAp).field + ' / ' + barrierHp(spuAp).device + '）。' : '') +
-      T('副强 AP 目前只影响需要副武器强化的物体，解包里没有对应系数，先保留输入。') + '</div>';
-  }
-
-  var PLAYER_HEIGHT = 1.0;
-  function trajectory(ctx) {
-    if (!ctx.spawnSpeed) return null;
-    var vz = ctx.spawnSpeed;
-    var vEnd = ctx.straightEndSpeed != null ? ctx.straightEndSpeed : vz;
-    var straight = ctx.straightFrames != null ? ctx.straightFrames : 4;
-    var y = PLAYER_HEIGHT, z = 0, vy = 0;
-    var g = ctx.freeGravity != null ? ctx.freeGravity : 0.016;
-    var pts = [{ f: 0, z: 0, y: y }];
-    for (var f = 1; f <= 300; f++) {
-      if (f <= straight) vz = vz + (vEnd - vz) / Math.max(1, straight);
-      else { vy -= g; vz *= 0.98; }
-      z += vz; y += vy;
-      pts.push({ f: f, z: z, y: y });
-      if (f > straight && y <= 0) break;
+    bindWsel('coWeapon',selectWeapon);
+    $('#coMode').onchange=update;
+    for(const input of $$('#calcObjectBody input')){
+      input.oninput=update;
+      input.onchange=()=>{input.value=Math.max(0,Math.min(57,Math.floor(+input.value||0)));update();};
     }
-    return pts;
-  }
-
-  function damageRatio(ctx, frame) {
-    var s = ctx.reduceStart, e = ctx.reduceEnd;
-    if (s == null || e == null || !ctx.damageMax || !ctx.damageMin) return 1;
-    var lo = ctx.damageMin / ctx.damageMax;
-    if (frame <= s) return 1;
-    if (frame >= e) return lo;
-    return 1 - (frame - s) / (e - s) * (1 - lo);
+    selectWeapon();
   }
 
   function wselHtml(id, selected, allowEmpty) {
@@ -471,19 +273,31 @@
       : '<span style="padding-left:6px">未选择</span><b>▾</b>';
     return '<div class="wsel" id="' + id + '" data-value="' + (cur ? cur.id : '') + '">' +
       '<button type="button" class="wsel-btn">' + btn + '</button>' +
-      '<div class="wsel-menu">' + items + '</div></div>';
+      '<div class="wsel-menu"><input class="wsel-query" type="text" placeholder="'+lang('搜索武器或配置','Search weapons and kits')+'">' + items + '</div></div>';
   }
   function bindWsel(id, cb) {
     var el = $('#' + id);
     if (!el) return;
+    const query=el.querySelector('.wsel-query');
+    query.onclick=e=>e.stopPropagation();
+    query.oninput=()=>{
+      const q=query.value.trim().toLowerCase();
+      el.querySelectorAll('.wsel-item').forEach(item=>{
+        const w=G.weapons.find(x=>String(x.id)===item.dataset.id);
+        const text=w?[weaponDisplayName(w),w.name,w.type,subDisplayName(w),specialDisplayName(w)].join(' '):'';
+        item.style.display=text.toLowerCase().includes(q)?'':'none';
+      });
+    };
     el.querySelector('.wsel-btn').addEventListener('click', function (e) {
       e.stopPropagation();
       $$('.wsel').forEach(function (x) { if (x !== el) x.classList.remove('open'); });
       el.classList.toggle('open');
+      if(el.classList.contains('open')){query.value='';query.oninput();query.focus();}
     });
     el.querySelectorAll('.wsel-item').forEach(function (it) {
       it.addEventListener('click', function () {
         el.dataset.value = it.dataset.id;
+        el.querySelectorAll('.wsel-item').forEach(row=>row.classList.toggle('on',row===it));
         var img = it.querySelector('img');
         var span = it.querySelector('span');
         var bimg = el.querySelector('.wsel-btn img');
@@ -528,8 +342,7 @@
   })();
   var builds = loadBuilds();
   var editingCell = null;
-  var lastPick = null;
-  var tacticooler = localStorage.getItem('splat3_build_tac') === '1';
+  const defaultCooler = localStorage.getItem('splat3_build_tac') === '1';
 
   function emptyBuild() { return [[null, null, null, null], [null, null, null, null], [null, null, null, null]]; }
   function loadBuilds() {
@@ -542,6 +355,49 @@
   }
   function saveBuilds() { localStorage.setItem(BUILD_KEY, JSON.stringify(builds)); }
   function curBuild() { return builds[buildTab === 'compare' ? 'a' : buildTab]; }
+
+  const effects = {a:{lde:0,cooler:defaultCooler},b:{lde:0,cooler:defaultCooler}};
+  try {
+    const saved=JSON.parse(localStorage.getItem('splat3_build_effects'));
+    if(saved)for(const tag of ['a','b']){
+      for(const k of ['cooler','roll','opening','comeback','aura']){
+        if(typeof saved[tag]?.[k]==='boolean')effects[tag][k]=saved[tag][k];
+      }
+      effects[tag].lde=Math.max(0,Math.min(21,Math.floor(+saved[tag]?.lde||0)));
+    }
+  } catch {}
+  function saveEffects(){localStorage.setItem('splat3_build_effects',JSON.stringify(effects));}
+  function effectiveAP(build) {
+    const fx = effects[build === builds.a ? 'a' : 'b'];
+    const points = A.boost(apMapOf(build),fx);
+    points.cooler = fx.cooler;
+    return points;
+  }
+
+  function renderEffects(){
+    const box = $('#cbEffects');
+    if(!box)return;
+    const fx=effects[buildTab];
+    const main=curBuild().map(r=>r[0]);
+    const toggles=[['roll','SomersaultLanding',lang('受身术发动','Drop Roller')],
+      ['opening','StartAllUp',lang('最初冲刺发动','Opening Gambit')],['comeback','ComeBack',lang('回归发动','Comeback')]];
+    const toggle=(key,id,title,caption)=>'<label title="'+esc(title)+'">'+caption+
+      '<span class="sw"><input type="checkbox" aria-label="'+esc(title)+'" data-fx="'+key+'" id="'+id+'" '+
+      (fx[key]?'checked':'')+'><span class="sl"></span></span></label>';
+    box.innerHTML='<div class="tacline">'+
+      toggle('cooler','cbTac',T('战术饮料（能量站）'),wicon('Wsp_SpEnergyStand00.png',25,lang('能量站','Tacticooler')))+
+      toggle('aura','cbAura',lang('鱿鱼心流','Aura'),lang('鱿鱼心流','Aura'))+'</div>'+
+      toggles.filter(([,id])=>main.includes(id)).map(([key,,label])=>
+      '<label><input type="checkbox" data-fx="'+key+'" '+(fx[key]?'checked':'')+'>'+label+'</label>').join('')+
+      (main.includes('EndAllUp')?'<label>'+lang('最后冲刺强度','Last-Ditch intensity')+
+      ' <input type="number" min="0" max="21" style="width:60px" data-fx="lde" value="'+fx.lde+'"> / 21</label>':'');
+    box.onchange=e=>{
+      const input=e.target;
+      fx[input.dataset.fx]=input.type==='checkbox'?input.checked:Math.max(0,Math.min(21,Math.floor(+input.value||0)));
+      saveEffects();
+      updateBuild();
+    };
+  }
 
   function apMapOf(build) {
     var m = {};
@@ -556,184 +412,24 @@
     return m;
   }
 
-  var BUILD_GROUPS = [
-    { title: '主要武器', rows: [
-      { label: '射击间隔', kind: 'wInterval', fmt: 'frame', requires: 'ShotGuideFrame' },
-      { label: '射击乱数（地面）', kind: 'wSpreadGround', fmt: 'num3', requires: 'Stand_DegSwerve' },
-      { label: '射击乱数（跳跃）', kind: 'wSpreadAir', fmt: 'num3', requires: 'Jump_DegSwerve' },
-      { label: '墨汁消耗', skill: 'MainInk_Save', keys: ['ConsumeRt_Main'], fmt: 'pct' },
-      { label: '使用后回墨间隔', kind: 'wRecoverStop', fmt: 'sec', requires: 'InkRecoverStop' },{ label: '蓄满射程', kind: 'wChargeDistance', fmt: 'num3', requires: 'DistanceFullCharge' },
-      { label: '蓄满弹速', kind: 'wChargeSpeed', fmt: 'num3', requires: 'SpawnSpeedFullCharge' },{ label: '滚压伤害', kind: 'wRollDamage', fmt: 'num', requires: 'BodyParam' },{ label: '爆炸伤害', kind: 'wBlastDamage', fmt: 'num', requires: 'BlastParam' }
-    ] },
-    { title: '主要武器伤害', rows: [
-      { label: '伤害（最大）', kind: 'wDamageMax', fmt: 'num' },
-      { label: '伤害（衰减后）', kind: 'wDamageMin', fmt: 'num', requires: 'ReduceStartFrame' },
-      { label: '击杀弹数（100 HP）', kind: 'wHits', fmt: 'int' }
-    ] },
-    { title: '次要武器', rows: [
-      { label: '副武器耗墨', kind: 'subInk', skill: 'SubInk_Save', fmt: 'pct' }
-    ] },
-    { title: '次要武器效果抗性', rows: [
-      { label: '毒雾 减速', skill: 'SubEffect_Reduction', keys: ['MoveDownRt_PoisonMist'], fmt: 'pct' },
-      { label: '定点侦测器 标记时间', skill: 'SubEffect_Reduction', keys: ['MarkingTimeRt'], fmt: 'pct' },
-      { label: '墨汁陷阱 标记时间', skill: 'SubEffect_Reduction', keys: ['MarkingTimeRt_Trap'], fmt: 'pct' },
-      { label: '标线器 标记时间', skill: 'SubEffect_Reduction', keys: ['MarkingTimeRt'], fmt: 'pct' }
-    ] },
-    { title: '次要武器伤害抗性', rows: [
-      { label: '炸弹（直击）', skill: 'SubEffect_Reduction', keys: ['DamageRt_BombH'], fmt: 'pct' },
-      { label: '炸弹（溅射）', skill: 'SubEffect_Reduction', keys: ['DamageRt_BombL'], fmt: 'pct' },
-      { label: '标线器', skill: 'SubEffect_Reduction', keys: ['DamageRt_LineMarker'], fmt: 'pct' },
-      { label: '洒墨墙', skill: 'SubEffect_Reduction', keys: ['DamageRt_Shield'], fmt: 'pct' },
-      { label: '洒墨器', skill: 'SubEffect_Reduction', keys: ['DamageRt_Sprinkler'], fmt: 'pct' }
-    ] },
-    { title: '特殊武器', rows: [
-      { label: 'SP 需求', skill: 'SpecialIncrease_Up', keys: ['IncreaseRt_Special'], fmt: 'pct' },
-      { label: '复活后 SP 保留', skill: 'RespawnSpecialGauge_Save', keys: ['SpecialGaugeRt_Restart'], fmt: 'pct' }
-    ] },
-    { title: '特殊武器伤害', rows: [
-      { label: '大招伤害（估算）', kind: 'specialDamage', fmt: 'num' }
-    ] },
-    { title: '墨水效率', rows: [
-      { label: '主武器耗墨', skill: 'MainInk_Save', keys: ['ConsumeRt_Main'], fmt: 'pct' },
-      { label: '墨汁回复时间', skill: 'InkRecovery_Up', keys: ['InkRecoverFrm_Std'], fmt: 'sec' }
-    ] },
-    { title: '移动', rows: [
-      { label: '走速（单位/帧）', skill: 'HumanMove_Up', keys: ['MoveVel_Human', 'MoveVel_Human_Fast', 'MoveVel_Human_Slow'], fmt: 'speed' },
-      { label: '游速（单位/帧）', skill: 'SquidMove_Up', keys: ['MoveVel_Stealth', 'MoveVel_Stealth_Fast', 'MoveVel_Stealth_Slow'], fmt: 'speed' },
-      { label: '游速（持鱼虎）', skill: 'SquidMove_Up', keys: ['MoveVel_Stealth', 'MoveVel_Stealth_Fast', 'MoveVel_Stealth_Slow'], fmt: 'speed', mul: 0.8 },
-      { label: '敌方墨汁中移动', skill: 'OpInkEffect_Reduction', keys: ['OpInk_MoveVel'], fmt: 'speed' }
-    ] },
-    { title: '其他', rows: [
-      { label: '复活（追击）', skill: 'RespawnTime_Save', keys: ['Dying_ChaseFrm'], fmt: 'sec' },
-      { label: '复活（被死惩击杀）', kind: 'wRespawnRP', fmt: 'sec' },
-      { label: '复活（周围）', skill: 'RespawnTime_Save', keys: ['Dying_AroundFrm'], fmt: 'sec' },
-      { label: '超级跳 移动帧', skill: 'JumpTime_Save', keys: ['SuperJump_MoveFrm'], fmt: 'frame' },
-      { label: '超级跳 蓄力帧', skill: 'JumpTime_Save', keys: ['SuperJump_ChargeFrm'], fmt: 'frame' },
-      { label: '敌方墨汁伤害/帧', skill: 'OpInkEffect_Reduction', keys: ['OpInk_DamagePerFrame'], fmt: 'num4' },
-      { label: '受身速度保留', skill: 'Action_Up', keys: ['Somersault_MoveVelKd'], fmt: 'num3' }
-    ] }
-  ];
-
-  var TREND = { open: {} };
-
-  function secUnit() { return (window.I18N && I18N.lang !== 'zh') ? ' s' : ' 秒'; }
-  function frameUnit() { return (window.I18N && I18N.lang !== 'zh') ? ' frames' : ' 帧'; }
-
-  function fmtVal(v, fmt) {
-    if (v == null) return '—';
-    switch (fmt) {
-      case 'num': return v.toFixed(1);
-      case 'num3': return v.toFixed(3);
-      case 'num4': return v.toFixed(4);
-      case 'speed': return (v * 10).toFixed(2);
-      case 'pct': return (v * 100).toFixed(1) + '%';
-      case 'sec': return (v / 60).toFixed(2) + secUnit();
-      case 'frame': return v.toFixed(0) + frameUnit();
-      case 'int': return String(Math.round(v));
-      default: return String(v);
+  const TREND = {open:{}};
+  function buildGroups(w){
+    const groups=A.groups(w);
+    const params=G.weaponParams[w.paramKey]||{};
+    for(const [key,cn,en,fmt] of [['RepeatFrame','射击间隔','Shot interval','f'],
+          ['DistanceFullCharge','蓄满射程','Full charge range',''],['SpawnSpeedFullCharge','蓄满弹速','Full charge velocity','']]){
+      const fixed=deepFind(params,key)?.[key];
+      if(typeof fixed==='number' && fixed>0)groups[0].rows.unshift({label:lang(cn,en),fixed,fmt});
     }
+    return groups;
   }
-
-  function weaponInterval(ctx) {
-    if (!ctx.params) return null;
-    var g = deepFind(ctx.params, 'ShotGuideFrame');
-    if (g && g.ShotGuideFrame) return g.ShotGuideFrame;
-    var r = deepFind(ctx.params, 'RepeatFrame');
-    if (r && r.RepeatFrame) return r.RepeatFrame;
-    return null;
+  function fmtVal(v,fmt) {
+    if(v==null)return '—';
+    const units={s:lang(' 秒',' s'),f:lang(' 帧',' frames'),uses:lang(' 次',' uses')};
+    return String(+v.toFixed(4))+(units[fmt]||fmt||'');
   }
-
-  function buildRowValue(row, aps, ctx) {
-    var ap = row.skill ? (aps[row.skill] || 0) : 0;
-    if (row.kind) {
-      switch (row.kind) {
-        case 'wDamageMax': return { base: ctx.damageMax, now: ctx.damageMax, ap: 0 };
-        case 'wDamageMin': return { base: ctx.damageMin, now: ctx.damageMin, ap: 0 };
-        case 'wInterval': return { base: weaponInterval(ctx), now: weaponInterval(ctx), ap: 0 };
-        case 'wHits': {
-          var h = ctx.damageMax ? Math.ceil(100 / ctx.damageMax) : null;
-          return { base: h, now: h, ap: 0 };
-        }
-        case 'wInk': return { base: ctx.inkConsume, now: ctx.inkConsume, ap: 0 };
-        case 'wSpreadGround': {
-          var g1 = deepFind(ctx.params, 'Stand_DegSwerve');
-          var v1 = g1 && g1.Stand_DegSwerve != null ? g1.Stand_DegSwerve : null;
-          return { base: v1, now: v1, ap: 0 };
-        }
-        case 'wSpreadAir': {
-          var g2 = deepFind(ctx.params, 'Jump_DegSwerve');
-          var v2 = g2 && g2.Jump_DegSwerve != null ? g2.Jump_DegSwerve : null;
-          return { base: v2, now: v2, ap: 0 };
-        }
-        case 'wRecoverStop': {
-          var g3 = deepFind(ctx.params, 'InkRecoverStop');
-          var v3 = g3 && g3.InkRecoverStop != null ? g3.InkRecoverStop : null;
-          return { base: v3, now: v3, ap: 0 };
-        }
-        case 'wChargeDistance': {
-          var g4 = deepFind(ctx.params, 'DistanceFullCharge');
-          var v4 = g4 && g4.DistanceFullCharge != null ? g4.DistanceFullCharge : null;
-          return { base: v4, now: v4, ap: 0 };
-        }
-        case 'wChargeSpeed': {
-          var g4b = deepFind(ctx.params, 'SpawnSpeedFullCharge');
-          var v4b = g4b && g4b.SpawnSpeedFullCharge != null ? g4b.SpawnSpeedFullCharge : null;
-          return { base: v4b, now: v4b, ap: 0 };
-        }
-        case 'wRespawnRP': {
-          var apQR = aps['RespawnTime_Save'] || 0;
-          function rp(tac) {
-            var adj = tac ? apQR : Math.ceil(apQR * 0.15);
-            var ch = effectValue('Dying_ChaseFrm', adj) || 0;
-            var ar = effectValue('Dying_AroundFrm', adj) || 0;
-            return (150 + ch + 45 + ar - 60) / 60;
-          }
-          return { base: rp(false), now: rp(tacticooler), ap: apQR };
-        }
-        case 'wRollDamage': {
-          var b = deepFind(ctx.params, 'BodyParam');
-          var v5 = b && b.BodyParam && b.BodyParam.Damage != null ? b.BodyParam.Damage / 10 : null;
-          return { base: v5, now: v5, ap: 0 };
-        }
-        case 'wBlastDamage': {
-          var bl = deepFind(ctx.params, 'BlastParam');
-          var dArr = bl && bl.BlastParam && bl.BlastParam.DistanceDamage;
-          var v6 = null;
-          if (Array.isArray(dArr) && dArr.length) {
-            v6 = Math.max.apply(null, dArr.map(function (d) { return d && d.Damage ? d.Damage / 10 : 0; }));
-          }
-          return { base: v6, now: v6, ap: 0 };
-        }
-        case 'subName': return { base: null, now: null, ap: 0, text: subDisplayName(ctx.w) || '—' };
-        case 'specialName': return { base: null, now: null, ap: 0, text: specialDisplayName(ctx.w) || '—' };
-        case 'specialDamage': {
-          var sp = (G.specialParams && G.specialParams[(ctx.w && ctx.w.special && ctx.w.special.key) || '']) || {};
-          var v = maxOf(collectNums(sp, 'ValueMax'));
-          var d = maxOf(collectNums(sp, 'Damage'));
-          var val = firstNum(v, d);
-          return { base: val != null ? val / 10 : null, now: val != null ? val / 10 : null, ap: 0 };
-        }
-        case 'subInk': {
-          var sp2 = (G.subParams && G.subParams[(ctx.w && ctx.w.sub && ctx.w.sub.key) || '']) || {};
-          var sw = (sp2.SubWeaponSetting && sp2.SubWeaponSetting.SubInkSaveLv) || 0;
-          var rawInk = sp2.WeaponParam && sp2.WeaponParam.InkConsume;
-          var apSub = aps['SubInk_Save'] || 0;
-          var mul = effectValue('ConsumeRt_Sub_Lv' + Math.min(4, sw), apSub) || 1;
-          if (rawInk == null) return { base: 1, now: mul, ap: apSub };
-          return { base: rawInk, now: rawInk * mul, ap: apSub };
-        }
-      }
-      return { base: null, now: null, ap: 0 };
-    }
-    var key = row.keys[0];
-    if (row.keys.length > 1) {
-      if (ctx.speedType === 'Fast') key = row.keys[1];
-      if (ctx.speedType === 'Slow') key = row.keys[2];
-    }
-    var base = effectValue(key, 0);
-    var now = effectValue(key, ap);
-    if (row.mul && now != null) { base = base * row.mul; now = now * row.mul; }
-    return { base: base, now: now, ap: ap };
+  function buildRowValue(row,aps){
+    return {base:A.value(row,{}),now:A.value(row,aps),ap:aps[row.skill]||0};
   }
 
   function flattenParams(node, prefix, out) {
@@ -750,32 +446,124 @@
     return out;
   }
 
-  function showCurve(gi, ri, ctx, aps, w) {
-    var row = BUILD_GROUPS[gi] && BUILD_GROUPS[gi].rows[ri];
-    if (!row || !row.skill) return;
-    var key;
-    var scale = 1;
-    if (row.kind === 'subInk') {
-      var sp2 = (G.subParams && G.subParams[(ctx.w && ctx.w.sub && ctx.w.sub.key) || '']) || {};
-      var lv = (sp2.SubWeaponSetting && sp2.SubWeaponSetting.SubInkSaveLv) || 0;
-      key = 'ConsumeRt_Sub_Lv' + Math.min(4, lv);
-      var rawInk = sp2.WeaponParam && sp2.WeaponParam.InkConsume;
-      if (rawInk != null) scale = rawInk;
-    } else {
-      key = row.keys[0];
-      if (row.keys.length > 1) {
-        if (ctx.speedType === 'Fast') key = row.keys[1];
-        if (ctx.speedType === 'Slow') key = row.keys[2];
+  function tableSection(g){
+    return !!(g.rows[0].hit || g.rows[0].action);
+  }
+  function statTable(headers,rows){
+    return '<div class="stat-wrap"><table class="stat-table"><thead><tr>'+
+      headers.map(t=>'<th scope="col">'+t+'</th>').join('')+'</tr></thead><tbody>'+
+      rows.map(cells=>'<tr>'+cells.map(value=>'<td>'+value+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+  }
+  function changedValue(base,current,compare){
+    if(compare!==undefined)return fmtVal(current)+' / '+fmtVal(compare);
+    return (base!==current?'<span class="hint">'+fmtVal(base)+' → </span>':'')+fmtVal(current);
+  }
+  function tableTitle(g,w){
+    return g.title==='特殊武器伤害'?specialWeaponIcon(w,22)+esc(specialDisplayName(w))+lang(' 伤害',' damage'):T(g.title);
+  }
+  function chartButton(i,j,title){
+    return '<button class="curvebtn" data-gi="'+i+'" data-ri="'+j+'" aria-label="'+esc(title)+'" title="'+esc(title)+'">'+
+      '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 1V15H15 M4 11L7 6L10 8L15 3"/></svg></button>';
+  }
+  function analysisTable(w,g,index,ap,other){
+    const group=g.rows;
+    if(group[0].action){
+      const torpedo=w.sub.key==='Bomb_Torpedo';
+      const actions=group.filter(r=>r.subsUsed===0);
+      const rows=[];
+      for(const first of group.filter(r=>r.type===actions[0].type)){
+        const n=first.subsUsed;
+        if(torpedo&&n>1)break;
+        if(first.compute(ap)==null&&(!other||first.compute(other)==null))continue;
+        const row=['×'+n];
+        for(const action of actions){
+          const r=group.find(v=>v.subsUsed===n&&v.type===action.type);
+          row.push(changedValue(r.compute({}),r.compute(ap),other?r.compute(other):undefined));
+        }
+        rows.push(row);
       }
+      return statTable([subWeaponIcon(w,18)+esc(subDisplayName(w)),...actions.map(r=>esc(r.action))],rows)+
+        '<div class="stat-foot"><span class="hint">'+(torpedo?lang('同时只能使用一个鱼雷。','Only one Torpedo can be active at a time.'):'')+'</span>'+
+        '<button class="ghost" id="inkGridOpen">'+lang('显示耗墨量网格','Show ink grid')+'</button></div>';
     }
-    var pts = [];
-    for (var ap = 0; ap <= 57; ap++) {
-      var v = effectValue(key, ap);
-      if (v == null) continue;
-      if (row.mul) v = v * row.mul;
-      if (scale !== 1) v = v * scale;
-      pts.push({ ap: ap, v: v });
+    const defense=!!group[0].sub;
+    const showDistance=group.some(r=>r.hit.distance!=null);
+    const current=defense&&(ap.SubEffect_Reduction||other);
+    const headings=[lang('类型','Type')];
+    if(showDistance)headings.push(lang('距离','Distance'));
+    if(defense)headings.push(lang('基础伤害','Base damage'));
+    if(!defense||current)headings.push(other&&defense?lang('配装1 / 配装2','Build 1 / Build 2'):lang('伤害','Damage'));
+    const hasChart=!other&&(defense||group.some(r=>r.distance&&r.distance[0]!==r.distance[57]));
+    if(hasChart)headings.push('');
+    const seen=new Set();
+    const rows=group.map((r,j)=>{
+      const hit=r.hit;
+      const cells=[defense?wicon('Wsb_'+r.sub.key+'00.png',18,r.title)+esc(r.title):esc(r.label)];
+      if(showDistance){
+        const d=r.distance;
+        cells.push(d?changedValue(d[0],d[ap.SpecialSpec_Up||0],other?d[other.SpecialSpec_Up||0]:undefined):
+          Array.isArray(hit.distance)?hit.distance.join('–'):hit.distance??'—');
+      }
+      if(defense){
+        const v=buildRowValue(r,ap);
+        cells.push(fmtVal(v.base));
+        if(current)cells.push(other?changedValue(v.base,v.now,A.value(r,other)):
+          '<span class="'+(v.now<v.base?'reduced':'')+'">'+fmtVal(v.now)+'</span>');
+      }else{
+        cells.push(r.damage+(hit.shotsToSplat?'<span class="stat-hits">'+hit.shotsToSplat+lang(' 确击倒',' to splat')+'</span>':''));
+      }
+      if(hasChart){
+        const chart=defense?!seen.has(r.sub.key)&&D.curves[r.curve][0]!==D.curves[r.curve][57]:r.distance&&r.distance[0]!==r.distance[57];
+        if(defense&&chart)seen.add(r.sub.key);
+        cells.push(chart?chartButton(index,j,r.label+' · '+T('查看 AP 曲线')):'');
+      }
+      return cells;
+    });
+    return statTable(headings,rows);
+  }
+  function bindInkGrid(w,groups){
+    const btn=$('#inkGridOpen');
+    if(!btn)return;
+    btn.onclick=()=>showInkGrid(w,groups.find(g=>g.title==='墨汁效率').rows);
+  }
+  function showInkGrid(w,rows){
+    const points=Array.from({length:58},(_,i)=>i).filter(ap=>
+      [0,10,20,30].some(m=>ap>=m&&ap-m<=27&&(ap-m)%3===0));
+    const actions=rows.filter(r=>!r.subsUsed);
+    const max=Math.min(w.sub.key==='Bomb_Torpedo'?1:Infinity,Math.max(...rows.map(r=>r.subsUsed)));
+    const modal=document.createElement('dialog');
+    modal.className='ink-dialog';
+    modal.innerHTML='<form method="dialog" class="rawhead"><b>'+esc(weaponDisplayName(w))+' · '+T('墨汁效率')+'</b>'+
+      '<button class="ghost">'+T('关闭')+'</button></form><div class="frow">'+
+      '<label>'+esc(subDisplayName(w))+' <select id="inkUses">'+Array.from({length:max+1},(_,n)=>
+        '<option value="'+n+'" '+(n===1?'selected':'')+'>×'+n+'</option>').join('')+'</select></label>'+
+      '<select id="inkAction" aria-label="'+lang('攻击方式','Action')+'">'+actions.map(r=>
+        '<option value="'+r.type+'" '+(r.type==='FULL_CHARGE'?'selected':'')+'>'+esc(r.action)+'</option>').join('')+
+      '</select><span class="hint">'+lang('横轴为主省 AP，纵轴为副省 AP。格内为剩余墨量可完成的整次攻击数，— 表示墨量不足。','Columns = Ink Saver (Main) AP, rows = Ink Saver (Sub) AP. Whole attacks remaining. Dash = insufficient ink.')+'</span></div><div class="ink-view"></div>';
+    document.body.appendChild(modal);
+    function draw(){
+      const r=rows.find(x=>x.type===$('#inkAction').value&&x.subsUsed===+$('#inkUses').value);
+      const values=points.map(sub=>points.map(main=>{
+        // sendou.ink includes the maximum net bonus of Last-Ditch Effort.
+        if(sub+main>57+2*18-10)return undefined;
+        const v=r.compute({MainInk_Save:main,SubInk_Save:sub});
+        return v==null?null:Math.floor(v);
+      }));
+      const nums=values.flat().filter(v=>v!=null);
+      const lo=Math.min(...nums),span=Math.max(1,Math.max(...nums)-lo);
+      modal.querySelector('.ink-view').innerHTML='<table><thead><tr><th>AP</th>'+points.map(v=>'<th>'+v+'</th>').join('')+
+        '</tr></thead><tbody>'+values.map((row,i)=>'<tr><th>'+points[i]+'</th>'+row.map((v,j)=>v===undefined?'<td></td>':
+          '<td title="ISM '+points[j]+' · ISS '+points[i]+'" style="--level:'+(v==null?0:(.08+.55*(v-lo)/span))+'">'+(v??'—')+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
     }
+    modal.onchange=draw;
+    modal.onclose=()=>modal.remove();
+    draw();
+    modal.showModal();
+  }
+
+  function showCurve(row,aps,related=[]) {
+    if(!row || !row.skill)return;
+    const pts = Array.from({length:58},(_,ap)=>({ap,v:A.value(row,{...aps,[row.skill]:ap})}));
     if (!pts.length) return;
     var curAp = aps[row.skill] || 0;
     var minV = Math.min.apply(null, pts.map(function (p) { return p.v; }));
@@ -811,6 +599,18 @@
       '<div class="rawhead"><b>' + esc(row.label) + '</b><span>' + esc(skillName(row.skill)) +
       ' · 当前 ' + curAp + ' AP</span><button class="ghost" id="curveClose">关闭</button></div>' +
       '<div style="padding:14px 16px">' + svg + '<div class="calc-note">横轴为 AP（0~57），纵轴为参数值，黄点是当前配装位置。</div></div></div>';
+    if(related.length>1){
+      const picker=document.createElement('div');
+      picker.className='frow curve-options';
+      related.forEach(item=>{
+        const btn=document.createElement('button');
+        btn.className='chip'+(item===row?' on':'');
+        btn.textContent=A.damageLabel(item.hit.type,item.hit.distance)+' · '+fmtVal(A.value(item,aps));
+        btn.onclick=()=>showCurve(item,aps,related);
+        picker.appendChild(btn);
+      });
+      overlay.querySelector('.rawhead').after(picker);
+    }
     document.body.appendChild(overlay);
     $('#curveClose').addEventListener('click', function () { overlay.remove(); });
     overlay.addEventListener('click', function (e) { if (e.target === overlay) overlay.remove(); });
@@ -883,10 +683,7 @@
         ? '<div id="cbOut" class="calc-out"></div>'
         : '<div class="ba"><div class="ba-left"><div class="ba-slots" id="cbSlots"></div>' +
           '<div class="ba-picker" id="cbPicker"></div>' +
-          '<label class="tacline" title="' + esc(T('战术饮料（能量站）')) + '">' +
-          '<img src="' + assetUrl('weapon', 'Wsp_SpEnergyStand00.png') + '" style="width:24px;height:24px;object-fit:contain">' +
-          '<span class="sw"><input type="checkbox" id="cbTac"' + (tacticooler ? ' checked' : '') + '>' +
-          '<span class="sl"></span></span></label></div>' +
+          '<div id="cbEffects"></div></div>' +
           '<div class="ba-right" id="cbOut"></div></div>');
     bindWsel('cbWeapon', function (id) {
       localStorage.setItem(WEAPON_KEY, id);
@@ -904,12 +701,6 @@
     if (buildTab !== 'compare') {
       renderBuildSlots();
       renderPicker();
-      var tac = $('#cbTac');
-      if (tac) tac.addEventListener('change', function () {
-        tacticooler = tac.checked;
-        localStorage.setItem('splat3_build_tac', tacticooler ? '1' : '0');
-        updateBuild();
-      });
     }
     updateBuild();
   }
@@ -917,8 +708,15 @@
   function renderCompare() {
     var w = G.weapons.filter(function (x) { return String(x.id) === String($('#cbWeapon').dataset.value); })[0];
     if (!w) return;
-    var ctx = weaponCtx(w);
-    var apsA = apMapOf(builds.a), apsB = apMapOf(builds.b);
+    var apsA = effectiveAP(builds.a), apsB = effectiveAP(builds.b);
+    function effectSummary(tab){
+      const fx=effects[tab],main=builds[tab].map(r=>r[0]);
+      return [fx.cooler&&lang('能量站','Tacticooler'),fx.aura&&lang('鱿鱼心流','Aura'),
+        fx.roll&&main.includes('SomersaultLanding')&&skillTitle('SomersaultLanding'),
+        fx.opening&&main.includes('StartAllUp')&&skillTitle('StartAllUp'),
+        fx.comeback&&main.includes('ComeBack')&&skillTitle('ComeBack'),
+        fx.lde&&main.includes('EndAllUp')&&skillTitle('EndAllUp')+' '+fx.lde].filter(Boolean).map(esc).join(' · ');
+    }
     function skillGrid(build) {
       return SLOT_CN.map(function (cn, r) {
         return '<div class="cmp-row"><span class="ba-rowlabel">' + cn + '</span>' +
@@ -930,17 +728,25 @@
       }).join('');
     }
     var rows = '';
-    BUILD_GROUPS.forEach(function (g) {
+    const groups=buildGroups(w);
+    const tables=[];
+    groups.forEach(function (g,i) {
+      if(tableSection(g)){
+        tables.push('<div class="ba-group"><div class="ba-gtitle">'+tableTitle(g,w)+'</div>'+
+          analysisTable(w,g,i,apsA,apsB)+'</div>');
+        return;
+      }
       rows += '<tr class="cmp-group"><td colspan="3">' + esc(g.title) + '</td></tr>';
       g.rows.forEach(function (row) {
-        var ra = buildRowValue(row, apsA, ctx);
-        var rb = buildRowValue(row, apsB, ctx);
+        var ra = buildRowValue(row, apsA);
+        var rb = buildRowValue(row, apsB);
+        if(ra.now==null && rb.now==null)return;
         var cls = '';
         if (ra.now != null && rb.now != null && Math.abs(ra.now - rb.now) > 1e-9) {
           cls = rb.now > ra.now ? 'up' : 'down';
         }
-        var va = ra.text != null ? esc(ra.text) : fmtVal(ra.now, row.fmt);
-        var vb = rb.text != null ? esc(rb.text) : fmtVal(rb.now, row.fmt);
+        var va = fmtVal(ra.now, row.fmt) + (row.detail || "");
+        var vb = fmtVal(rb.now, row.fmt) + (row.detail || "");
         rows += '<tr><td>' + esc(row.label) + '</td><td class="num">' + va + '</td>' +
           '<td class="num ' + cls + '">' + vb + '</td></tr>';
       });
@@ -950,12 +756,14 @@
       '<div class="weapon-line-text"><b>' + esc(weaponDisplayName(w)) + '</b><span class="hint">' +
       esc(w.type) + ' · 两套配装对比</span></div></div>' +
       '<div class="cmp-wrap">' +
-      '<div class="cmp-side"><div class="calc-note">配装1</div>' + skillGrid(builds.a) + '</div>' +
-      '<div class="cmp-side"><div class="calc-note">配装2</div>' + skillGrid(builds.b) + '</div>' +
+      '<div class="cmp-side"><div class="calc-note">配装1</div>' + skillGrid(builds.a) + '<div class="hint">' + effectSummary('a') + '</div></div>' +
+      '<div class="cmp-side"><div class="calc-note">配装2</div>' + skillGrid(builds.b) + '<div class="hint">' + effectSummary('b') + '</div></div>' +
       '</div>' +
       '<table class="calc-table cmp-table"><thead><tr><th>指标</th><th>配装1</th><th>配装2</th></tr></thead><tbody>' +
       rows + '</tbody></table>' +
-      '<div class="calc-note">颜色表示配装2 相对配装1 的高低（绿高红低）。</div>';
+      '<div class="calc-note">颜色表示配装2 相对配装1 的高低（绿高红低）。</div>'+
+      '<p class="hint">'+lang('表中用 / 分隔的数值依次为配装1、配装2。','Paired values show Build 1 / Build 2.')+'</p>'+tables.join('');
+    bindInkGrid(w,groups);
   }
 
   var SUB_CELLS = [];
@@ -991,7 +799,7 @@
       '<div class="ba-row"><span class="ba-rowlabel">脚</span>' +
       buildCircle(b[2][0], true, 2, 0) + buildCircle(b[2][1], false, 2, 1) +
       buildCircle(b[2][2], false, 2, 2) + buildCircle(b[2][3], false, 2, 3) + '</div>';
-    $$('.ba-cell').forEach(function (btn) {
+    $$('#cbSlots .ba-cell').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var p = btn.dataset.cell.split('-');
         editingCell = { r: +p[0], c: +p[1] };
@@ -1002,14 +810,8 @@
   }
 
   function pickSkill(skill) {
-    var cell;
-    if (lastPick && lastPick.skill === skill && lastPick.r != null) {
-      cell = nextSubCell(lastPick.r, lastPick.c);
-    } else {
-      cell = editingCell || SUB_CELLS[0];
-    }
+    const cell = editingCell || SUB_CELLS[0];
     curBuild()[cell.r][cell.c] = skill;
-    lastPick = { skill: skill, r: cell.r, c: cell.c };
     editingCell = nextSubCell(cell.r, cell.c);
     saveBuilds();
     renderBuildSlots();
@@ -1077,7 +879,6 @@
         if (gi >= 1) {
           var slot = gi - 1;
           curBuild()[slot][0] = id;
-          lastPick = { skill: id, r: slot, c: 0 };
           editingCell = { r: slot, c: 0 };
           saveBuilds();
           renderBuildSlots();
@@ -1094,14 +895,15 @@
     var w = G.weapons.filter(function (x) { return String(x.id) === String($('#cbWeapon').dataset.value); })[0];
     if (!w) return;
     if (buildTab === 'compare') { renderCompare(); return; }
-    var ctx = weaponCtx(w);
-    var aps = apMapOf(curBuild());
-    var totalAp = Object.keys(aps).reduce(function (s, k) { return s + aps[k]; }, 0);
+    renderEffects();
+    var aps = effectiveAP(curBuild());
+    var totalAp = Object.values(apMapOf(curBuild())).reduce((sum,n)=>sum+n,0);
+    var groups = buildGroups(w);
 
     var html = '<div class="weapon-line">' +
       mainWeaponIcon(w, 44) + typeIcon(w.cat, 26) +
       '<div class="weapon-line-text"><b>' + esc(weaponDisplayName(w)) + '</b><span class="hint">' +
-      T(esc(w.type)) + ' · ' + T('总 AP') + ' ' + totalAp + ' / 57</span></div>' +
+      T(esc(w.type)) + ' · ' + lang(({Fast:'轻量级',Normal:'中量级',Slow:'重量级'})[D.weapons[w.id].info.speedType],D.weapons[w.id].info.speedType) + ' · ' + T('总 AP') + ' ' + totalAp + ' / 57</span></div>' +
       subWeaponIcon(w, 30) + '<span class="hint">' + esc(subDisplayName(w)) + '</span>' +
       specialWeaponIcon(w, 30) + '<span class="hint">' + esc(specialDisplayName(w)) + '</span>' +
       '<button class="ghost" id="cbRaw" style="margin-left:auto">原始参数</button>' +
@@ -1111,49 +913,46 @@
       if (title === '次要武器') {
         return '<span class="gtitle-side">' + subWeaponIcon(w, 24) + esc(subDisplayName(w)) + '</span>';
       }
-      if (title === '特殊武器' || title === '特殊武器伤害') {
+      if (title === '特殊武器') {
         return '<span class="gtitle-side">' + specialWeaponIcon(w, 24) + esc(specialDisplayName(w)) + '</span>';
       }
       return '';
     }
-    BUILD_GROUPS.forEach(function (g) {
+    groups.forEach(function (g, gi2) {
       var open = TREND.open[g.title] !== false;
       html += '<div class="ba-group">' +
         '<div class="ba-gtitle" data-group="' + esc(g.title) + '">' +
-        '<span class="gtitle-main">' + esc(g.title) + groupExtra(g.title) + '</span>' +
+        '<span class="gtitle-main">' + tableTitle(g,w) + groupExtra(g.title) + '</span>' +
         '<span class="caret">' + (open ? '▾' : '▸') + '</span></div>';
-      if (open) {
+      if (open && tableSection(g)) {
+        html += analysisTable(w,g,gi2,aps);
+      } else if (open) {
         html += '<div class="ba-cards">';
         g.rows.forEach(function (row, ri) {
-          if (row.requires && !deepFind(ctx.params, row.requires)) return;
-          var r = buildRowValue(row, aps, ctx);
+          var r = buildRowValue(row, aps);
+          if(r.now==null)return;
           var cls = '';
           if (r.base != null && r.now != null && Math.abs(r.now - r.base) > 1e-9) {
             cls = r.now > r.base ? 'up' : 'down';
           }
-          var gi2 = BUILD_GROUPS.indexOf(g);
-          if (r.text != null) {
-            html += '<div class="ba-card"><div class="l">' + esc(row.label) + '</div>' +
-              '<div class="v" style="font-size:14px">' + esc(r.text) + '</div></div>';
-          } else {
-            var hasCurve = row.skill && ((row.keys && row.keys[0]) || row.kind === 'subInk');
-            html += '<div class="ba-card">' +
+          const hasCurve=row.curve!=null && !(row.cooler && aps.cooler);
+          html += '<div class="ba-card" data-stat="' + (row.key || row.param || '') + '">' +
               (row.skill ? '<img class="card-skill" src="' + assetUrl('skill', row.skill + '.png') +
                 '" title="' + esc((window.I18N && I18N.skill(row.skill)) || skillName(row.skill)) + '">' : '') +
               '<div class="l">' + esc(row.label) + (r.ap ? '<span class="calc-ap">AP ' + r.ap + '</span>' : '') +
               (hasCurve ? '<button class="curvebtn" data-gi="' + gi2 + '" data-ri="' + ri + '" title="' + esc(T('查看 AP 曲线')) + '">' +
                 '<svg width="13" height="13" viewBox="0 0 16 16"><path d="M1 14 L5 8 L9 10 L14 2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>' +
                 '</button>' : '') + '</div>' +
-              '<div class="v ' + cls + '">' + fmtVal(r.now, row.fmt) + '</div>' +
-              '<div class="b">基础 ' + fmtVal(r.base, row.fmt) + '</div>' +
+              '<div class="v ' + cls + '">' + fmtVal(r.now, row.fmt) + (row.detail || '') + '</div>' +
+              (row.skill || row.compute && r.base!=null ? '<div class="b">基础 ' + fmtVal(r.base, row.fmt) + '</div>' : '') +
               '</div>';
-          }
         });
         html += '</div>';
       }
       html += '</div>';
     });
     $('#cbOut').innerHTML = html;
+    bindInkGrid(w,groups);
     var rawBtn = $('#cbRaw');
     if (rawBtn) rawBtn.addEventListener('click', function () { showRawParams(w); });
 
@@ -1165,7 +964,12 @@
       b.addEventListener('click', function (ev) {
         ev.stopPropagation();
         var gi3 = +b.dataset.gi, ri3 = +b.dataset.ri;
-        showCurve(gi3, ri3, ctx, aps, w);
+        const rows=groups[gi3].rows, row=rows[ri3];
+        if(row.sub){
+          showCurve(row,aps,rows.filter(r=>r.sub.key===row.sub.key&&D.curves[r.curve][0]!==D.curves[r.curve][57]));
+        }else if(row.distance){
+          showCurve({label:row.label+' · '+row.damage+lang(' 伤害半径',' damage radius'),curve:row.hit.distance,skill:'SpecialSpec_Up'},aps);
+        }else showCurve(row,aps);
       });
     });
     $$('.ba-gtitle').forEach(function (t) {
@@ -1177,16 +981,38 @@
     });
   }
 
+  // 提交前在同一起始种子上独立检查，不沿用当前搜索的目标或饮料限制。
+  function otherPlans(g, plan) {
+    if(g.seed == null || !g.brand)return '';
+    const alternatives=[];
+    for(const n of [3,2]){
+      const shared={rolls:new Map(),best:null};
+      for(const skill of G.wheel){
+        if(plan.subs.filter(x=>x===skill).length>=n)continue;
+        const r=searchRoute(g.seed,g.brand,Array(n).fill(skill),false,30,G.wheel,true,[],shared);
+        if(r)shared.best={...r,skill,n};
+      }
+      if(shared.best)alternatives.push(shared.best);
+    }
+    if(!alternatives.length)return '';
+    const summary=alternatives.map(r=>{
+      const start=r.advance?lang('推进 '+r.advance+' 次','advance '+r.advance):lang('直接开始','start now');
+      return skillIcon(r.skill,18)+esc(english()?I18N.skill(r.skill):skillName(r.skill))+' 0.'+r.n+' ('+start+')';
+    });
+    const routes=alternatives.map((r,i)=>'<div>'+summary[i]+' · '+r.steps.map(s=>s.drink
+      ? skillIcon(s.drink,17)+esc(drinkLabel(s.drink)):lang('无饮料','No drink')).join(' → ')+'</div>').join('');
+    return '<details id="atAlternatives"><summary>'+lang('同件装备还能做','Other targets')+' · '+summary.join('　')+
+      '</summary><p>'+lang('按当前种子、空槽起步，允许全部饮料，不用碎片。各列出 30 次推进内最快的一种其他目标。推进种子后需重新预测。',
+      'Empty slots, all tickets, no chunks. Best other target per size within 30 advances. Recheck after advancing.')+
+      '</p>'+routes+'</details>';
+  }
+
   function showAddTodoDialog(r) {
     var g = r.gear;
     var old = $('#addTodoOverlay');
     if (old) old.remove();
-    var subs = (r.targetSubs && r.targetSubs.length)
-      ? r.targetSubs.slice()
-      : (g.subs || []).filter(Boolean);
-    var baseSeed = g.seed >>> 0;
-    if (r.advance) for (var k0 = 0; k0 < r.advance; k0++) baseSeed = advance(baseSeed);
-    var seq = (r.advance != null) ? rollSequence(baseSeed, g.brand, r.drink, subs.length + 1) : null;
+    var subs = r.targetSubs && r.targetSubs.length ? r.targetSubs : (g.subs || []);
+    var plan = { main: g.main || '', subs: [subs[0] || '', subs[1] || '', subs[2] || ''] };
     var stepList = [];
     if (r.advance > 0) stepList.push({ t: 'seed', x: r.advance });
     if (r.steps && r.steps.length) {
@@ -1203,11 +1029,14 @@
           });
         }
       });
-    } else if (seq && subs.length) {
+    } else if (!r.mainOnly && subs.length) {
+      var baseSeed = g.seed >>> 0;
+      for (var k0 = 0; k0 < r.advance; k0++) baseSeed = advance(baseSeed);
+      var seq = rollSequence(baseSeed, g.brand, r.drink, subs.length);
       for (var j = 0; j < subs.length; j++) {
         var rr = seq[j];
         if (!rr) break;
-        stepList.push({ t: rr.viaDrink ? 'drink' : 'no_drink', d: r.drink || '', g: rr.skill });
+        stepList.push({ t: r.drink ? 'drink' : 'no_drink', d: r.drink || '', g: rr.skill });
       }
     }
 
@@ -1247,8 +1076,10 @@
       '<label>装备</label><div><b>' + esc(g.name) + '</b> <span class="hint">' +
       esc(({ head: '头部', clothes: '身体', shoes: '鞋子' })[g.slot]) + ' · ' +
       esc((G.brands[g.brand] || {}).name || '') + '</span></div>' +
+      '<label>目标技能</label>' + comboHtml(plan.main, plan.subs) +
       '<label>备注</label><input type="text" id="atNote" placeholder="可不填">' +
       '</div>' +
+      otherPlans(g, plan) +
       '<div class="calc-note" style="margin-top:14px">操作步骤</div>' +
       '<div id="atSteps" class="steplist"></div>' +
       '<div class="frow" style="margin-top:12px;align-items:center">' +
@@ -1261,10 +1092,12 @@
     document.body.appendChild(overlay);
 
     function refreshNewParams() {
-      $('#atNewParams').innerHTML = paramsHtml($('#atNewType').value, null, g);
+      $('#atNewParams').innerHTML = paramsHtml($('#atNewType').value, null, { plan: plan, steps: stepList });
+      syncLvlText($('#atNewParams'));
     }
     function renderSteps() {
       $('#atSteps').innerHTML = stepRows();
+      syncLvlText($('#atSteps'));
       bindSteps();
     }
     function bindSteps() {
@@ -1339,87 +1172,43 @@
       var data = collectParams($('#atNewParams'), $('#atNewType').value);
       stepList.push(data);
       renderSteps();
+      refreshNewParams();
     });
     $('#atClose').addEventListener('click', function () { overlay.remove(); });
     overlay.addEventListener('click', function (e) { if (e.target === overlay) overlay.remove(); });
     $('#atGo').addEventListener('click', function () {
-      r._note = $('#atNote').value;
-      r._steps = stepList.slice();
+      if (editing >= 0) {
+        var row = $('#atSteps .edstepline.editing');
+        stepList[editing] = collectParams(row.querySelector('.paramwrap'), row.querySelector('.etType').value);
+      }
+      addToTodo(r, plan, stepList, $('#atNote').value.trim());
       overlay.remove();
-      addToTodo(r);
     });
   }
 
-  function addToTodo(r) {
+  function addToTodo(r, plan, stepList, note) {
     try {
       var g = r.gear;
-      var slotCn2 = ({ head: '头', clothes: '身', shoes: '脚' })[g.slot];
+      var slotCn2 = storedSlot[g.slot];
       var idx = null;
       if (typeof GEAR_INDEX !== 'undefined') {
         for (var i = 0; i < GEAR_INDEX.length; i++) {
           if (GEAR_INDEX[i].slot === slotCn2 && GEAR_INDEX[i].name === g.name) { idx = GEAR_INDEX[i]; break; }
         }
       }
-      var steps = [];
-      if (r._steps && r._steps.length) {
-        r._steps.forEach(function (st) {
-          var item2 = { t: st.t, ok: 0 };
-          if (st.t === 'seed' || st.t === 'level') item2.x = st.x || 0;
-          if (st.t === 'drink') { item2.d = st.d || undefined; item2.g = st.g; }
-          if (st.t === 'chunk' || st.t === 'no_drink' || st.t === 'other') item2.g = st.g;
-          if (st.t === 'chunk_replace') { item2.g = st.g; item2.r = st.r; }
-          if (st.t === 'other') item2.text = st.text || '';
-          var label = '';
-          if (st.t === 'seed') label = '更新 ' + (st.x || 0) + ' 次种子后开始';
-          else if (st.t === 'level') label = '提升等级到即将升级到 ' + (st.x || 1) + ' 级';
-          else if (st.t === 'drink') label = '使用' + skillName(st.d) + '饮料券获得' + skillName(st.g) + '技能';
-          else if (st.t === 'chunk') label = '使用' + skillName(st.g) + '碎片获得一个技能';
-          else if (st.t === 'chunk_replace') label = '使用' + skillName(st.g) + '碎片替换' + skillName(st.r) + '技能';
-          else if (st.t === 'no_drink') label = '不用饮料券获得' + skillName(st.g) + '技能';
-          else label = st.text || '';
-          item2.raw = label;
-          steps.push(item2);
-        });
-      } else if (!r.mainOnly && r.advance > 0) {
-        steps.push({ t: 'seed', x: r.advance, ok: 0, raw: '更新 ' + r.advance + ' 次种子后开始' });
-      }
-      if (!(r._steps && r._steps.length)) {
-        var baseSeed2 = g.seed >>> 0;
-        if (r.advance) for (var k2 = 0; k2 < r.advance; k2++) baseSeed2 = advance(baseSeed2);
-        var seq = rollSequence(baseSeed2, g.brand, r.drink, (r.subsCount || 0) + 3);
-        var subs = (r.targetSubs && r.targetSubs.length) ? r.targetSubs : (g.subs || []).filter(Boolean);
-        for (var j = 0; j < subs.length; j++) {
-          var rr = seq[j];
-          if (!rr) break;
-          var drawn = rr.skill;
-          steps.push({
-            t: r.drink ? 'drink' : 'no_drink',
-            d: r.drink || undefined,
-            g: drawn,
-            ok: 0,
-            raw: (r.drink ? '使用' + skillName(r.drink) + '饮料券 获得' : '不使用饮料券 获得') + skillName(drawn) + '技能'
-          });
-          var want = r.targetSubs && r.targetSubs[j];
-          if (r.chunks && want && want !== drawn) {
-            steps.push({
-              t: 'chunk_replace',
-              g: want,
-              r: drawn,
-              ok: 0,
-              raw: '使用' + skillName(want) + '碎片替换' + skillName(drawn) + '技能'
-            });
-          }
-        }
-      }
+      // 保存弹窗最终显示的步骤，包括升级所用的饮料。清空步骤时也不重新生成。
+      var steps = stepList.map(function (st) {
+        return Object.assign({}, st, { ok: 0 });
+      });
       var item = {
         id: idx ? idx.id : '',
         name: g.name,
         slot: slotCn2,
         file: idx ? idx.file : '',
-        drink: r.drink || '',
-        target: r._target != null ? r._target : (g.main ? skillName(g.main) : ''),
-        note: r._note || '',
-        plan: { main: g.main || '', subs: (g.subs || []).slice() },
+        drink: drinkGroup(steps),
+        target: note,
+        note: note,
+        plan: plan,
         steps: steps
       };
       if (typeof GEARS === 'undefined' || !Array.isArray(GEARS)) {
@@ -1427,8 +1216,8 @@
         return;
       }
       GEARS.push(item);
-      if (typeof saveStore === 'function') saveStore();
-      if (typeof rekey === 'function') rekey();
+      rekey();
+      saveStore();
       if (typeof render === 'function') render();
       alert('已加入待完成装备：' + g.name);
     } catch (e) {
@@ -1457,11 +1246,11 @@
     out.sort(function (a, b) { return String(a.label).localeCompare(String(b.label), 'zh'); });
     return out;
   }
+  var storedSlot = { head: '头', clothes: '身', shoes: '脚' };
   function slotCn(slot) {
-    var zh = { head: '头', clothes: '身', shoes: '脚' };
     var en = { head: 'Head', clothes: 'Body', shoes: 'Shoes' };
     if (window.I18N && I18N.lang !== 'zh') return en[slot] || '';
-    return zh[slot] || '';
+    return storedSlot[slot] || '';
   }
 
   var seedDrinks = (function () {
@@ -1490,7 +1279,7 @@
       });
     }
     if (!GEAR_FILE_MAP) return null;
-    var cn = slotCn(slot);
+    var cn = storedSlot[slot];
     return GEAR_FILE_MAP[cn + ':' + name] || GEAR_FILE_MAP[slot + ':' + name] || null;
   }
 
@@ -1671,21 +1460,13 @@
     return out;
   }
 
-  /* 路线代价：起始推进 + 每步操作（喝/不喝各算一步，碎片替换按设置加惩罚） */
-  function routeCost(advance, steps) {
-    var pen = (typeof window.chunkPenalty === 'function') ? window.chunkPenalty() : 5;
-    var cost = advance;
-    var drinks = 0, chunks = 0;
-    (steps || []).forEach(function (st) {
-      cost += 1;
-      if (st.t === 'draw') { if (st.drink) drinks++; }
-      else if (st.t === 'chunk' || st.t === 'chunk_replace') { chunks++; cost += pen; }
-    });
-    return { cost: cost, drinks: drinks, chunks: chunks, steps: (steps || []).length };
+  function compareRoutes(a, b) {
+    return a.cost - b.cost || a.advance - b.advance || a.drinkKinds - b.drinkKinds
+      || a.drinks - b.drinks || a.chunks - b.chunks;
   }
 
   /* 在允许的饮料券集合里逐槽搜索路线（每步可以换不同的券） */
-  function searchRoute(seed, brandId, target, allowChunks, maxScan, drinkPool, fixedOrder, baseSubs) {
+  function searchRoute(seed, brandId, target, allowChunks, maxScan, drinkPool, fixedOrder, baseSubs, shared) {
     /* 空位（问号）不参与计算 */
     target = (target || []).filter(function (x) { return x && x !== 'Unknown'; });
     if (!target.length) return null;
@@ -1700,35 +1481,33 @@
     var needCount = {};
     target.forEach(function (x) { needCount[x] = (needCount[x] || 0) + 1; });
 
-    /* roll 结果缓存：同一 (种子, 饮料) 在搜索中会被反复访问 */
-    var rollCache = {};
-
-    function roll(s, d) {
-      var key = s + '|' + (d || '');
-      var v = rollCache[key];
-      if (v === undefined) {
-        v = nextRoll(s, brandId, d);
-        rollCache[key] = v;
+    // 同一件装备、同一组券下，各种目标技能共享确定的抽取结果。
+    var rollCache = shared ? shared.rolls : new Map();
+    function rolls(s) {
+      var cached = rollCache.get(s);
+      if (!cached) {
+        cached = opts.map(function (d) { return nextRoll(s, brandId, d); });
+        rollCache.set(s, cached);
       }
-      return v;
+      return cached;
     }
-
-    /* 同等代价下的优先顺序：
-       更新种子次数少 → 使用的饮料种类少 → 饮料券张数少 → 碎片次数少 */
-    function better(a, b) {
-      if (!b) return true;
-      if (a.cost !== b.cost) return a.cost < b.cost;
-      if ((a.advance || 0) !== (b.advance || 0)) return (a.advance || 0) < (b.advance || 0);
-      if ((a.drinkKinds || 0) !== (b.drinkKinds || 0)) return (a.drinkKinds || 0) < (b.drinkKinds || 0);
-      if ((a.drinks || 0) !== (b.drinks || 0)) return (a.drinks || 0) < (b.drinks || 0);
-      if ((a.chunks || 0) !== (b.chunks || 0)) return (a.chunks || 0) < (b.chunks || 0);
-      return false;
-    }
+    var bound = shared && shared.best;
+    var limit = bound ? bound.cost : Infinity;
 
     /* 用 push/pop 复用同一个数组，避免每层 concat 复制 */
     var steps = [];
 
-    function dfs(i, s, adv, cost, drinks, chunks, hits, matched, added) {
+    function dfs(i, s, adv, cost, drinks, chunks, hits, matched, ticket) {
+      // 剩余每个槽至少一次抽取。代价下界相同，再按已有的用券种类和次数剪枝。
+      var lower = cost + need - i;
+      if (lower > limit) return;
+      if (lower === limit && bound) {
+        // multi 代表至少两种。这里只用下界剪枝，完整路线仍按实际种类比较。
+        var kindsSoFar = ticket === 'multi' ? 2 : ticket ? 1 : 0;
+        if (adv > bound.advance) return;
+        if (adv === bound.advance && (kindsSoFar > bound.drinkKinds ||
+            (kindsSoFar === bound.drinkKinds && drinks > bound.drinks))) return;
+      }
       if (i >= need) {
         if (!hits) return;
         var kinds = {}, drinkCount = {}, fragUsed = {}, fragTotal = 0;
@@ -1751,20 +1530,22 @@
           drinkCount: drinkCount,
           fragments: fragTotal
         };
-        if (better(rec, best)) best = rec;
+        if (!bound || compareRoutes(rec, bound) < 0) {
+          best = bound = rec;
+          limit = rec.cost;
+        }
         return;
       }
-      if (best && cost >= best.cost + pen) return;
+      var outcomes = rolls(s);
 
       for (var k = 0; k < opts.length; k++) {
         var d = opts[k];
-        var r = roll(s, d);
+        var r = outcomes[k];
         var drawn = r.skill;
 
-        var isHit, needSkill = null, nextMatched = matched;
+        var isHit, nextMatched = matched;
         if (fixedOrder) {
           isHit = (drawn === target[i]);
-          if (!isHit) needSkill = target[i];
         } else {
           /* 还需要这个技能（数量没凑够）才算命中 */
           isHit = !!(drawn && needCount[drawn] && ((matched[drawn] || 0) < needCount[drawn]));
@@ -1772,63 +1553,69 @@
             nextMatched = {};
             for (var mk in matched) nextMatched[mk] = matched[mk];
             nextMatched[drawn] = (nextMatched[drawn] || 0) + 1;
-          } else {
-            needSkill = target.filter(function (x) {
-              return x && ((matched[x] || 0) < (needCount[x] || 0));
-            })[0] || target[i];
           }
         }
 
+        if (!isHit && (!allowChunks || lower + pen > limit || (!hits && i + 1 === need))) continue;
+        var nextTicket = ticket && d && ticket !== d ? 'multi' : ticket || d;
         steps.push({ t: 'draw', drink: d, skill: drawn });
         var nc = cost + 1;
         var nd = drinks + (d ? 1 : 0);
 
         if (isHit && drawn) {
-          dfs(i + 1, r.seed, adv, nc, nd, chunks, hits + 1, nextMatched, added);
-        } else if (allowChunks && needSkill) {
-          /* 碎片不设次数上限，但代价随使用次数翻倍，自然会倾向少用 */
-          var had = baseCount[needSkill] || 0;
-          var used = 0;
-          for (var q = 0; q < steps.length; q++) {
-            var st0 = steps[q];
-            if (st0.t !== 'draw' && st0.skill === needSkill) used++;
+          dfs(i + 1, r.seed, adv, nc, nd, chunks, hits + 1, nextMatched, nextTicket);
+        } else {
+          // 无序时，先用碎片补哪一项会影响后续能否自然命中。每种缺少的技能都要试。
+          const choices = fixedOrder ? [target[i]] : Object.keys(needCount).filter(
+            id => (matched[id] || 0) < needCount[id]);
+          for (const needSkill of choices) {
+            const used = steps.filter(st => st.t !== 'draw' && st.skill === needSkill).length;
+            const nextCost = nc + pen * ((baseCount[needSkill] || 0) + used + 1);
+            if (nextCost + need - i - 1 > limit) continue;
+            const after = fixedOrder ? matched : {...matched, [needSkill]: (matched[needSkill] || 0) + 1};
+            steps.push({ t: 'chunk_replace', skill: needSkill, replace: drawn });
+            dfs(i + 1, r.seed, adv, nextCost, nd, chunks + 1, hits, after, nextTicket);
+            steps.pop();
           }
-          var matchedAfter = matched;
-          if (!fixedOrder) {
-            matchedAfter = {};
-            for (var mk3 in matched) matchedAfter[mk3] = matched[mk3];
-            matchedAfter[needSkill] = (matchedAfter[needSkill] || 0) + 1;
-          }
-          steps.push({ t: 'chunk_replace', skill: needSkill, replace: drawn });
-          dfs(i + 1, r.seed, adv, nc + pen * (had + used + 1), nd, chunks + 1, hits, matchedAfter, added);
-          steps.pop();
         }
         steps.pop();
       }
     }
 
-    var seed0 = seed >>> 0;
-    /* 单轮全量搜索：对每个起始推进步数都跑一遍完整 DFS，
-       保证不会因为「先搜某一批饮料」而漏掉喝饮料直接命中的更优路线。 */
-    for (var adv = 0; adv <= maxScan; adv++) {
-      if (best && adv + need >= best.cost) break;
-      var base = seed0;
-      for (var t = 0; t < adv; t++) base = advance(base);
-      dfs(0, base, adv, adv, 0, 0, 0, {}, {});
-      if (best && best.cost <= adv + need) break;
-    }
-    if (best) {
-      var b0 = seed0;
-      for (var t2 = 0; t2 < best.advance; t2++) b0 = advance(b0);
-      best.seedAfter = b0;
+    var base = seed >>> 0;
+    for (var adv = 0; adv <= maxScan && adv + need <= limit; adv++) {
+      dfs(0, base, adv, adv, 0, 0, 0, {}, null);
+      if (best && adv === best.advance) best.seedAfter = base;
+      if (adv + need >= limit) break;
+      base = advance(base);
     }
     return best;
   }
 
   /* ================= 最优装备筛选 ================= */
-  /* drinks 为空数组表示「不喝饮料」，与种子预测的默认行为一致；
-   勾选饮料后才会在「喝这瓶」的前提下寻找路线 */
-  var filterState = { main: null, subs: [null, null, null], drinks: G.wheel.slice(), allowChunks: true, excludeDone: true, excludeTodo: true, fixedOrder: false, slots: [] };
+  function newFilterState(quick) {
+    return { quick: quick, size: 3, skills: new Set(G.wheel), count: 10,
+      main: null, subs: [null, null, null], drinks: G.wheel.slice(),
+      allowChunks: !quick, excludeDone: !quick, excludeTodo: !quick, fixedOrder: false, slots: [] };
+  }
+  var filters = { target: newFilterState(false), quick: newFilterState(true) };
+  var filterState = filters.target;
+
+  // 每件装备仅保留最优的一条路线。不同技能代价相同也要比较推进和用券情况。
+  function fastestRoute(g, targets) {
+    var shared = { rolls: new Map(), best: null };
+    for (var target of targets) {
+      var route = searchRoute(g.seed, g.brand, target, filterState.allowChunks, 30,
+        filterState.drinks, filterState.quick || filterState.fixedOrder, g.subs, shared);
+      if (route) {
+        shared.best = route;
+        route.gear = g;
+        route.targetSubs = target.slice();
+        if (route.cost === target.length && !route.drinks && !route.chunks) break;
+      }
+    }
+    return shared.best;
+  }
 
   /* 目标技能圆圈的选择窗：
      - 小技能（副技能池）一行
@@ -1933,9 +1720,20 @@
         '<img src="' + assetUrl('skill', k + '.png') + '">' + esc(skillName(k)) + '</div>';
     }).join('');
 
+    var quick = filterState.quick;
+    var en = window.I18N && I18N.lang !== 'zh';
     el.innerHTML =
+      '<div class="tabs" id="flModes">' +
+      '<button class="tab' + (quick ? '' : ' on') + '" data-filter-mode="target">指定技能组合</button>' +
+      '<button class="tab' + (quick ? ' on' : '') + '" data-filter-mode="quick">最快 0.3 / 0.2</button></div>' +
       '<div class="bar col">' +
-      '<div class="frow"><label>目标技能</label>' +
+      (quick ?
+        '<div class="frow"><label>目标组合</label><div class="seg">' +
+        [3, 2].map(function (size) {
+          return '<button data-flsize="' + size + '" class="' + (size === filterState.size ? 'on' : '') +
+            '">0.' + size + (en ? ' · ' + size + ' identical subs' : ' · ' + size + ' 个相同小技能') + '</button>';
+        }).join('') + '</div></div>'
+      : '<div class="frow"><label>目标技能</label>' +
       '<div class="filt-circles">' +
       filterCircleHtml('main', true, filterState.main) +
       filterCircleHtml('sub0', false, filterState.subs[0]) +
@@ -1945,16 +1743,22 @@
       '<label class="switchline" style="display:inline-flex;align-items:center;gap:8px;margin-left:12px">' +
       '<span class="sw"><input type="checkbox" id="flFixed"' + (filterState.fixedOrder ? ' checked' : '') + '>' +
       '<span class="sl"></span></span>固定技能顺序</label>' +
-      '</div>' +
-      '</div>' +
+      '</div>') +
       '<div class="frow"><label>部位</label><div class="grp" id="flSlots">' +
       [['head', '头'], ['clothes', '身'], ['shoes', '脚']].map(function (p2) {
         var on = filterState.slots.indexOf(p2[0]) >= 0;
         return '<div class="chip ' + (on ? 'on' : '') + '" data-flslot="' + p2[0] + '">' + p2[1] + '</div>';
-      }).join('') + '</div>' +
+      }).join('') + '</div></div>' +
+      (quick ?
+        '<div class="frow"><label>小技能</label><div class="drinkrow" id="flSkills">' +
+        G.wheel.map(function (id) {
+          var active = filterState.skills.has(id);
+          return '<button class="chip' + (active ? ' on' : '') + '" aria-pressed="' + active + '" data-flskill="' + id + '">' +
+            skillIcon(id,18) + esc(en ? I18N.skill(id) || skillName(id) : skillName(id)) + '</button>';
+        }).join('') + '</div></div>' : '') +
       '<div class="frow"><label>饮料券</label><div class="drinkrow">' + drinkBoxes + '</div></div>' +
       '<div class="frow"><label>显示数量</label>' +
-      '<input type="number" id="flCount" value="10" min="1" max="100" style="width:70px">' +
+      '<input type="number" id="flCount" value="' + filterState.count + '" min="1" max="100" style="width:70px">' +
       '<label class="switchline" style="display:inline-flex;align-items:center;gap:8px">' +
       '<span class="sw"><input type="checkbox" id="flChunks"' + (filterState.allowChunks ? ' checked' : '') + '>' +
       '<span class="sl"></span></span>允许使用碎片</label>' +
@@ -1966,7 +1770,44 @@
       '<span class="sl"></span></span>排除已完成装备</label>' +
       '<button class="primary" id="flGo">筛选</button>' +
       '<button class="ghost" id="flReset">重置条件</button></div>' +
+      (quick ? '<div class="hint">' + (en
+          ? 'Any main. Best route per seeded gear within 30 advances. Cost = advances + rolls + chunk penalty.'
+          : '主技能不限。每件有种子的装备只显示 30 次推进内代价最低的路线。代价 = 推进次数 + 抽取次数 + 碎片惩罚。') + '</div>' : '') +
       '</div><div id="flOut"></div>';
+
+    $$('#flModes button').forEach(function (button) {
+      button.onclick = function () {
+        filterState = filters[button.dataset.filterMode];
+        renderFilter();
+      };
+    });
+    function clearResults() {
+      filterState.lastHtml = '';
+      filterState.lastShown = [];
+      $('#flOut').innerHTML = '';
+    }
+    if (quick) {
+      function refreshSkills(){
+        clearResults();
+        $$('#flSkills button').forEach(b=>{
+          const on=filterState.skills.has(b.dataset.flskill);
+          b.classList.toggle('on',on);
+          b.setAttribute('aria-pressed',String(on));
+        });
+      }
+      $$('#flSkills button').forEach(b=>b.onclick=()=>{
+        const set=filterState.skills, id=b.dataset.flskill;
+        if(set.has(id))set.delete(id); else set.add(id);
+        refreshSkills();
+      });
+      $$('[data-flsize]').forEach(function (button) {
+        button.onclick = function () {
+          filterState.size = +button.dataset.flsize;
+          clearResults();
+          renderFilter();
+        };
+      });
+    }
 
     $$('[data-fc]').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -1986,6 +1827,7 @@
         var writeAt = startAt;
         window.inlineSkillBar(anchor, rows, function (v) {
           if (writeAt > 3) return;
+          clearResults();
           if (writeAt === 0) filterState.main = v || null;
           else filterState.subs[writeAt - 1] = v || null;
           /* 主技能已定，后面的槽位只可能是通用技能 → 展开条收成一行 */
@@ -2023,8 +1865,9 @@
       }
     }
 
-    $$('.drinkchip').forEach(function (chip) {
+    $$('#csFilter .drinkchip').forEach(function (chip) {
       chip.addEventListener('click', function () {
+        clearResults();
         var v = chip.dataset.drink;
         var i = filterState.drinks.indexOf(v);
         if (i >= 0) { filterState.drinks.splice(i, 1); chip.classList.remove('on'); }
@@ -2033,12 +1876,14 @@
     });
 
     $('#flReset').addEventListener('click', function () {
-      filterState = { main: null, subs: [null, null, null], drinks: G.wheel.slice(), allowChunks: true, excludeDone: true, excludeTodo: true, fixedOrder: false, slots: [] };
+      filterState = newFilterState(quick);
+      filters[quick ? 'quick' : 'target'] = filterState;
       renderFilter();
     });
 
     $$('#flSlots .chip').forEach(function (chip) {
       chip.addEventListener('click', function () {
+        clearResults();
         var v = chip.dataset.flslot;
         var i = filterState.slots.indexOf(v);
         if (i >= 0) filterState.slots.splice(i, 1);
@@ -2054,7 +1899,13 @@
     if (exTodo) exTodo.addEventListener('change', function () { filterState.excludeTodo = exTodo.checked; });
     var fixedSw = $('#flFixed');
     if (fixedSw) fixedSw.addEventListener('change', function () { filterState.fixedOrder = fixedSw.checked; });
-    $('#flGo').addEventListener('click', runFilter);
+    $$('#csFilter input[type=checkbox]').forEach(function (input) {
+      input.addEventListener('change', clearResults);
+    });
+    $('#flGo').addEventListener('click', function () {
+      clearResults();
+      runFilter();
+    });
     try {
       if (new URLSearchParams(location.search).get('sim') === 'runfilter') {
         setTimeout(function () {
@@ -2071,32 +1922,34 @@
 
   function isTodoGear(g) {
     if (typeof GEARS === 'undefined' || !Array.isArray(GEARS)) return false;
-    var cn = slotCn(g.slot);
+    var cn = storedSlot[g.slot];
     return GEARS.some(function (x) { return x.name === g.name && x.slot === cn; });
   }
 
   function isDoneGear(g) {
     if (typeof DONE === 'undefined' || !Array.isArray(DONE)) return false;
-    var cn = slotCn(g.slot);
+    var cn = storedSlot[g.slot];
     return DONE.some(function (d) { return d.name === g.name && d.slot === cn; });
   }
 
   function runFilter() {
     var db = window.GEAR_DATA ? window.GEAR_DATA.load() : null;
-    var withSeed = db ? window.GEAR_DATA.list(db).filter(function (g) { return g.seed != null && g.brand; }).length : 0;
-    if (!withSeed) {
+    var all = db ? window.GEAR_DATA.list(db).filter(function (g) { return g.seed != null && g.brand; }) : [];
+    var quick = filterState.quick;
+    if (!all.length) {
       $('#flOut').innerHTML = '<div class="hint">装备库里还没有带种子的装备。</div>';
       return;
     }
     /* 问号表示「不限」，不能被当成真实的 Unknown 技能去匹配 */
     var subs = filterState.subs.filter(function (x) { return x && x !== 'Unknown'; });
     if (filterState.main === 'Unknown') filterState.main = null;
-    if (!filterState.main && !subs.length) {
-      $('#flOut').innerHTML = '<div class="hint">至少指定一个主技能或副技能。</div>';
+    if (!quick && !filterState.main && !subs.length) {
+      $('#flOut').innerHTML = '<div class="hint">至少指定一个主技能或小技能。</div>';
       return;
     }
-    var n = Math.max(1, Math.min(100, +$('#flCount').value || 10));
-    var all = window.GEAR_DATA.list(db);
+    var n = Math.min(100, Math.max(1, Math.floor(+$('#flCount').value || 10)));
+    filterState.count = n;
+    $('#flCount').value = n;
     if (filterState.excludeTodo) {
       all = all.filter(function (g) { return !isTodoGear(g); });
     }
@@ -2118,32 +1971,20 @@
     }
 
     var best = [];
-    if (subs.length) {
-      /* 饮料券筛选表示「允许使用这些券」：不喝饮料永远在候选里，勾选的券追加进来；
-         没勾的券不会参与比较（对应的路线不会被搜到） */
-      var allowChunks = !!filterState.allowChunks;
-      var byKey = {};
+    if (quick || subs.length) {
+      var skills = G.wheel.filter(id=>filterState.skills.has(id));
+      if(quick && !skills.length){
+        $('#flOut').textContent = lang('请至少选择一种小技能。','Select at least one sub ability.');
+        return;
+      }
+      var targets = quick ? skills.map(function (id) { return Array(filterState.size).fill(id); }) : [subs];
       candidates.forEach(function (g) {
-        if (g.seed == null || !g.brand) return;
-        var rec = searchRoute(g.seed, g.brand, subs, allowChunks, 30, filterState.drinks || [], filterState.fixedOrder, g.subs || []);
-        if (!rec) return;
-        rec.gear = g;
-        rec.drink = rec.drink || null;
-        rec.targetSubs = subs.slice();
-        byKey[g.slot + ':' + g.name] = rec;
+        var rec = fastestRoute(g, targets);
+        if (rec) best.push(rec);
       });
-      best = Object.keys(byKey).map(function (k) { return byKey[k]; });
-      best.sort(function (a, b) {
-        return (a.cost || 0) - (b.cost || 0)
-          || (a.advance || 0) - (b.advance || 0)
-          || (a.drinkKinds || 0) - (b.drinkKinds || 0)
-          || (a.drinks || 0) - (b.drinks || 0)
-          || (a.chunks || 0) - (b.chunks || 0);
-      });
+      best.sort(compareRoutes);
     } else {
-      // 只限主技能
-      best = candidates.filter(function (g) { return g.seed != null; })
-        .map(function (g) { return { gear: g, advance: 0, drink: null, mainOnly: true }; });
+      best = candidates.map(function (g) { return { gear: g, advance: 0, mainOnly: true }; });
     }
 
     if (!best.length) {
@@ -2153,7 +1994,7 @@
     var shown = best.slice(0, n);
     filterState.lastShown = shown;
     function gearImg(g) {
-      var slotCn2 = ({ head: '头', clothes: '身', shoes: '脚' })[g.slot];
+      var slotCn2 = storedSlot[g.slot];
       var file = null;
       if (typeof GEAR_INDEX !== 'undefined') {
         for (var i = 0; i < GEAR_INDEX.length; i++) {
@@ -2165,18 +2006,13 @@
     }
     var __flHtml = ('<div class="calc-note">' +
         ((window.I18N && I18N.lang !== 'zh')
-          ? (totalMatched + ' gear matched the main ability, ' + best.length + ' of them meet the sub/step requirements; showing ' +
-             shown.length + ' (click a gear name to expand the steps):')
-          : ('主技能匹配 ' + totalMatched + ' 件，其中符合副技能/操作要求 ' + best.length + ' 件，显示前 ' + shown.length +
-             ' 件（点装备名可展开操作）：')) + '</div>' +
-      '<table class="calc-table fl-table"><thead><tr><th>装备</th><th>品牌</th><th>当前种子</th><th>需更新</th><th>饮料券</th><th>碎片</th><th>操作</th></tr></thead><tbody>' +
+          ? (totalMatched + ' candidates · ' + best.length + ' matches · top ' + shown.length + ' (click a name for steps)')
+          : ('候选装备 ' + totalMatched + ' 件，符合要求 ' + best.length + ' 件，显示前 ' + shown.length + ' 件（点击装备名展开步骤）')) + '</div>' +
+      '<table class="calc-table fl-table"><thead><tr><th>装备</th><th>目标技能</th><th>代价</th><th>品牌</th><th>当前种子</th><th>需更新</th><th>饮料券</th><th>碎片</th><th>操作</th></tr></thead><tbody>' +
       shown.map(function (r, i) {
         var lines = [];
         if (!r.mainOnly) {
-          var baseSeed3 = r.gear.seed >>> 0;
-          if (r.advance) for (var k3 = 0; k3 < r.advance; k3++) baseSeed3 = advance(baseSeed3);
-          var seq = null;
-          if (!r.steps) seq = rollSequence(baseSeed3, r.gear.brand, r.drink, subs.length);
+          var baseSeed3 = r.seedAfter;
           var n0 = 1;
           if (r.advance > 0) {
             lines.push(n0 + '. 更新 ' + r.advance + ' 次种子，从 <span class="mono">0x' +
@@ -2186,41 +2022,24 @@
               (r.gear.seed >>> 0).toString(16) + '</span> 直接开始（确保此时没有附加技能）');
           }
           n0++;
-          if (r.steps && r.steps.length) {
-            r.steps.forEach(function (st) {
-              var text;
-              if (st.t === 'chunk' || st.t === 'chunk_replace') {
-                text = st.replace
-                  ? ('使用' + skillIcon(st.skill, 18) + '碎片替换' + skillIcon(st.replace, 18) + '技能')
-                  : ('使用' + skillIcon(st.skill, 18) + '碎片 获得' + skillIcon(st.skill, 18) + '技能');
-              } else if (st.drink) {
-                text = '使用' + skillIcon(st.drink, 18) + '饮料券 获得' + skillIcon(st.skill, 18) + '技能';
-              } else {
-                text = '不使用饮料券 获得' + skillIcon(st.skill, 18) + '技能';
-              }
-              lines.push(n0 + '. ' + text);
-              n0++;
-            });
-          } else {
-            for (var j = 0; j < subs.length; j++) {
-              var rr = seq && seq[j];
-              if (!rr) break;
-              var drawn = rr.skill;
-              lines.push(n0 + '. ' + (r.drink
-                ? ('使用' + skillIcon(r.drink, 18) + '饮料券 获得' + skillIcon(drawn, 18) + '技能')
-                : ('不使用饮料券 获得' + skillIcon(drawn, 18) + '技能')));
-              n0++;
-              var want = r.targetSubs && r.targetSubs[j];
-              if (r.chunks && want && want !== drawn) {
-                lines.push(n0 + '. 使用' + skillIcon(want, 18) + '碎片替换' + skillIcon(drawn, 18) + '技能');
-                n0++;
-              }
+          r.steps.forEach(function (st) {
+            var text;
+            if (st.t === 'chunk' || st.t === 'chunk_replace') {
+              text = st.replace
+                ? ('使用' + skillIcon(st.skill, 18) + '碎片替换' + skillIcon(st.replace, 18) + '技能')
+                : ('使用' + skillIcon(st.skill, 18) + '碎片 获得' + skillIcon(st.skill, 18) + '技能');
+            } else if (st.drink) {
+              text = '使用' + skillIcon(st.drink, 18) + '饮料券 获得' + skillIcon(st.skill, 18) + '技能';
+            } else {
+              text = '不使用饮料券 获得' + skillIcon(st.skill, 18) + '技能';
             }
-          }
+            lines.push(n0 + '. ' + text);
+            n0++;
+          });
         } else {
           lines.push((window.I18N && I18N.lang !== 'zh')
             ? '1. Main ability matched, no sub abilities planned'
-            : '1. 主技能匹配，暂无副技能规划');
+            : '1. 主技能匹配，暂无小技能规划');
         }
         var rows = lines.map(function (t) { return '<div class="calc-note">' + t + '</div>'; }).join('');
         return '<tr class="fl-row" data-fi="' + i + '">' +
@@ -2228,6 +2047,8 @@
           '<span class="calc-ap">' + esc(slotCn(r.gear.slot)) + '</span>' +
           (isDoneGear(r.gear) ? '<span class="calc-rate">已完成装备</span>' : '') +
           (isTodoGear(r.gear) ? ' <span class="calc-rate">待完成装备</span>' : '') + '</div></td>' +
+          '<td>' + comboHtml(r.gear.main, r.targetSubs) + '</td>' +
+          '<td class="num fl-cost">' + (r.mainOnly ? '—' : r.cost) + '</td>' +
           '<td><span class="fl-brand">' +
             (r.gear.brand ? '<img src="' + assetUrl('brand', r.gear.brand + '.png') + '">' : '') +
             esc(brandDisplayName(r.gear.brand, (G.brands[r.gear.brand] || {}).name || '')) + '</span></td>' +
@@ -2243,7 +2064,7 @@
           })() + '</span></td>' +
           '<td class="num">' + (r.fragments ? r.fragments : '—') + '</td>' +
           '<td><button class="ghost" data-use2="' + i + '">带入预测</button></td></tr>' +
-          '<tr class="fl-detail" data-fd="' + i + '" style="display:none"><td colspan="7">' + rows +
+          '<tr class="fl-detail" data-fd="' + i + '" style="display:none"><td colspan="9">' + rows +
           '<div style="margin-top:8px"><button class="primary" data-addtodo="' + i + '">编辑并加入待完成</button></div></td></tr>';
       }).join('') + '</tbody></table>');
     $('#flOut').innerHTML = __flHtml;
@@ -2257,51 +2078,7 @@
         }, 300);
       }
     } catch (e) {}
-    $$('.fl-name').forEach(function (el) {
-      el.style.cursor = 'pointer';
-      el.addEventListener('click', function () {
-        var tr = el.closest('tr');
-        var idx = tr.dataset.fi;
-        var d = document.querySelector('.fl-detail[data-fd="' + idx + '"]');
-        if (d) d.style.display = d.style.display === 'none' ? '' : 'none';
-      });
-    });
-    $$('#flOut button[data-addtodo]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var r = shown[+b.dataset.addtodo];
-        if (r) showAddTodoDialog(r);
-      });
-    });
-    $$('#flOut button[data-use2]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var r = shown[+b.dataset.use2];
-        switchSeedMode('predict');
-        var sel = $('#csGear');
-        if (sel) {
-          for (var i = 0; i < sel.options.length; i++) {
-            if (sel.options[i].value === r.gear.slot + ':' + r.gear.name) { sel.value = sel.options[i].value; break; }
-          }
-          /* 同步图标、名称和当前技能圆圈 */
-          var c2 = gearChoices().filter(function (x) { return x.key === sel.value; })[0];
-          if (c2) {
-            if ($('#csGearSearch')) {
-              $('#csGearSearch').value = (window.I18N && I18N.lang !== 'zh') ? I18N.nGear(c2.label) : c2.label;
-            }
-            renderCsGearImg(c2);
-          }
-        }
-        var inp = $('#csSeed');
-        if (inp) inp.value = '0x' + r.gear.seed.toString(16).toUpperCase();
-        var st = $('#csStart');
-        if (st) st.value = r.advance || 0;
-        /* 逐槽路线可能用了多瓶券：把用到的券都勾上，避免预测只算其中一瓶 */
-        var used = {};
-        (r.steps || []).forEach(function (st) { if (st.t === 'draw' && st.drink) used[st.drink] = 1; });
-        setSeedDrinks(Object.keys(used));
-        saveSeedUi();
-        switchSeedTab('list');
-      });
-    });
+    restoreFilterHandlers();
   }
 
   function renderSeed() {
@@ -2360,18 +2137,20 @@
     $('#csSeed').addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { saveSeedUi(); refreshSeedView(); }
     });
-    $('#csSeed').addEventListener('change', saveSeedUi);
+    $('#csSeed').addEventListener('input', function () {
+      saveSeedUi();
+      if (seedTab === 'plan') refreshSeedView();
+    });
     var _st = $('#csStart'); if (_st) _st.addEventListener('change', saveSeedUi);
     var _sl = $('#csSlots'); if (_sl) _sl.addEventListener('change', saveSeedUi);
     $('#csGear').addEventListener('change', function () {
       var c = choices.filter(function (x) { return x.key === $('#csGear').value; })[0];
-      if (c && c.seed != null) $('#csSeed').value = '0x' + c.seed.toString(16).toUpperCase();
+      $('#csSeed').value = c && c.seed != null ? '0x' + c.seed.toString(16).toUpperCase() : '';
       renderCsGearImg(c);
       saveSeedUi();
       refreshSeedView();
     });
     renderDrinkChips();
-    /* 初始不预选装备：显示问号图标和占位提示，引导用户主动选择 */
     renderCsGearImg(null);
     if ($('#csGearSearch')) $('#csGearSearch').placeholder = '请输入装备名';
     (function initGearSearch() {
@@ -2405,7 +2184,7 @@
       function pick(c) {
         sel.value = c.key;
         inp.value = (window.I18N && I18N.lang !== 'zh') ? I18N.nGear(c.label) : c.label;
-        if (c.seed != null) $('#csSeed').value = '0x' + c.seed.toString(16).toUpperCase();
+        $('#csSeed').value = c.seed != null ? '0x' + c.seed.toString(16).toUpperCase() : '';
         renderCsGearImg(c);
         saveSeedUi();
         close();
@@ -2422,28 +2201,22 @@
         if (!e.target.closest || !e.target.closest('.gsearch')) close();
       });
     })();
-    /* 恢复上次的界面状态（装备、种子、页签） */
-    (function restoreSeedUi() {
-      var ui = loadSeedUi();
-      if (!ui) return;
-      var sel = $('#csGear');
-      if (ui.gearKey && sel) {
-        for (var i = 0; i < sel.options.length; i++) {
-          if (sel.options[i].value === ui.gearKey) { sel.value = ui.gearKey; break; }
-        }
-        var c = choices.filter(function (x) { return x.key === ui.gearKey; })[0];
-        if (c) {
-          if ($('#csGearSearch')) $('#csGearSearch').value = gearDisplayName(c.label);
-          renderCsGearImg(c);
-        }
-      }
-      if (ui.seed && $('#csSeed')) $('#csSeed').value = ui.seed;
-      if (ui.start && $('#csStart')) $('#csStart').value = ui.start;
-      if (ui.slots && $('#csSlots')) $('#csSlots').value = ui.slots;
-      if (ui.tab && ui.tab !== 'list') {
-        setTimeout(function () { switchSeedTab(ui.tab, false); }, 0);
-      }
-    })();
+    // 装备和种子一起恢复，避免拿列表第一件的种子预测另一件装备。
+    var ui = loadSeedUi();
+    var selected = ui && choices.find(function (c) { return c.key === ui.gearKey; });
+    var initial = selected || choices[0];
+    if (initial) {
+      $('#csGear').value = initial.key;
+      $('#csGearSearch').value = gearDisplayName(initial.label);
+      renderCsGearImg(initial);
+      $('#csSeed').value = selected && ui.seed != null ? ui.seed
+        : initial.seed != null ? '0x' + initial.seed.toString(16).toUpperCase() : '';
+    }
+    if (selected) {
+      $('#csStart').value = ui.start || 0;
+      $('#csSlots').value = ui.slots || 10;
+      if (['list', 'timeline', 'plan'].includes(ui.tab)) seedTab = ui.tab;
+    }
 
     $$('#csTabs .tab').forEach(function (t) {
       t.addEventListener('click', function () {
@@ -2459,9 +2232,6 @@
     $$('#csModes .tab').forEach(function (t) {
       t.addEventListener('click', function () { switchSeedMode(t.dataset.smode); });
     });
-    if (choices.length && choices[0].seed != null) {
-      $('#csSeed').value = '0x' + choices[0].seed.toString(16).toUpperCase();
-    }
     var qtab = null, qmode = null;
     try {
       var q = new URLSearchParams(location.search);
@@ -2469,7 +2239,7 @@
     } catch (e) {}
     if (qmode === 'filter' && seedMode !== 'filter') seedMode = 'filter';
     switchSeedMode(seedMode);
-    switchSeedTab(qtab === 'timeline' || qtab === 'plan' ? qtab : (seedTab || 'list'), true);
+    switchSeedTab(qtab === 'timeline' || qtab === 'plan' ? qtab : (seedTab || 'list'), !!qtab || !selected);
   }
 
   function currentSeedState() {
@@ -2550,6 +2320,8 @@
     $$('button[data-useseed]').forEach(function (b) {
       b.addEventListener('click', function () {
         $('#csSeed').value = b.dataset.useseed;
+        $('#csStart').value = 0;
+        saveSeedUi();
         updateSeed();
       });
     });
@@ -2565,6 +2337,8 @@
           }
         }
         $('#csSeed').value = b.dataset.saveseed;
+        $('#csStart').value = 0;
+        saveSeedUi();
         updateSeed();
       });
     });
@@ -2593,6 +2367,7 @@
     advance: advance,
     skillName: skillName,
     skillIcon: skillIcon,
+    typeIcon: typeIcon,
     pickSkill: skillPickDialog,
     showAddTodo: showAddTodoDialog,
     G: G

@@ -8,11 +8,21 @@ A Splatoon 3 gear crafting planner. Plain static single-page app — just open `
 
 - **装备库 / Gear Library**：按部位、技能、名称筛选自己的装备，记录每件装备的随机种子
 - **种子预测 / Seed Predictor**：给定种子、品牌、饮料券，预测接下来 N 次升级会出什么技能；含时间线和「凑出指定技能组合」的路线搜索
-- **最优装备筛选 / Best Gear Filter**：从装备库里反向搜索，找出能在最少操作次数内刷出目标技能的装备
-- **配装分析 / Build Analyzer**：按 sendou.ink 的口径计算技能加成后的武器参数（射速、伤害、走速、SP 需求等），支持双配装对比、AP 曲线、原始参数表
-- **对物伤害 / Object Damage**：按武器计算对各类物体的伤害与破坏所需弹数
-- **对枪分析 / Duel Analyzer**：最多 4 把武器同屏对比伤害衰减曲线与确杀弹数
+- **最优装备筛选 / Best Gear Filter**：可指定技能组合，也可在「最快 0.3 / 0.2」中查找三个或两个相同小技能的装备。后者不限主技能，搜索有种子和品牌的装备，默认全选 14 种小技能，点击可多选，使用「重置条件」恢复全选。
+- **待完成装备 / Pending Gear**：从预测或筛选结果加入时保留目标技能和步骤。选择「按部位分列」和一种饮料，点击头、身、脚的预计局数可查看未完成步骤。
+- **备忘录 / Notes**：支持全文编辑、自动保存和 Markdown 预览。
+- **配装分析 / Build Analyzer** 按武器显示对应的行动、耗墨、移动、伤害、副武器与特殊武器参数，主武器伤害、大招伤害、墨汁效率、次要武器伤害抗性使用表格显示。支持耗墨量网格、技能曲线、能量站与鱿鱼心流开关、两套配装对比。
+- **对物分析 / Object Analyzer** 切换主、副、特殊武器及伤害类型，按目标对比「提升对物体攻击力」生效前后的伤害与破坏次数。对方的副武器和特殊武器性能点数可分别设置。
+- **对枪分析 / Composition Analyzer** 按主要武器类型、次要武器或特殊武器分组筛选，悬停图标可查看名称。最多选择四把武器，可重复。比较射程、弹道、爆风范围及伤害组合，可切换射击方式、筛选伤害来源并调整对手的防爆和安全鞋 AP。
 - **双语界面**：跟随浏览器语言，中文浏览器用中文，其余用英文；可在「设置」中切换
+
+### 路线代价与局数
+
+最优装备筛选对每件装备尝试从当前种子到推进 30 次的各个起点，保留代价最低的一条路线。代价为起始推进次数、抽取次数和碎片惩罚之和。同分时依次优先选择推进次数少、饮料种类少、用券步骤少、碎片替换次数少的路线。最快 0.3 / 0.2 默认关闭碎片替换，0.2 的第三格留空。
+
+从种子预测或筛选结果加入待完成前，展开「同件装备还能做」可查看其他 0.3 和 0.2 路线。提示按同一当前种子、空槽、全部饮料可选、不用碎片计算，每种数量只列代价最低的一条。它们是备选方案，推进种子后需要重新预测。
+
+饮料局数只计算当前筛选范围内用到这瓶饮料的未完成步骤。饮料抽取每次计一局，带饮料的升级步骤按设置中的每局经验折算并向上取整。推进种子、使用碎片和其他饮料的步骤不计入这瓶饮料的局数。
 
 ## 目录 / Layout
 
@@ -20,16 +30,34 @@ A Splatoon 3 gear crafting planner. Plain static single-page app — just open `
 index.html                主界面
 data/
 ├─ game_data.js           游戏数据（武器、参数、装备、技能、品牌）
-├─ sendou-objdmg.js       对物伤害数据（取自 sendou.ink）
+├─ analyzer-data.js       从本地 sendou.ink 计算模块生成的离线数据
+├─ analyzer.js            配装词条、能力点及效果
+├─ composition.js         对枪分析、弹道和伤害组合
 ├─ gear-data.js           装备数据存取层
-├─ calc.js                计算模块（种子、配装、对物、对枪）
+├─ calc.js                计算模块（种子、配装、对物）
 ├─ settings.js            设置页
 ├─ gearlib.js             装备库
 ├─ seed-extra.js          时间线与路线搜索
 └─ i18n.js                双语词典
        
 assets/                   装备、武器、技能图标
-scripts/                  数据生成脚本
+scripts/                  数据生成及回归检查脚本
+```
+
+### 更新分析数据与检查
+
+普通使用无需生成数据。在项目根目录用 Node.js 24 及以上版本运行以下命令，最后一个参数指向本地 sendou.ink 源码目录。第一条命令只比对当前数据，第二条会重写 `data/analyzer-data.js`。脚本按当前参考仓库的 TypeScript 结构读取计算模块，更新参考仓库后请重新比对。
+
+```powershell
+node scripts/check_reference.cjs 'E:\Splatoon\sendou.ink-main'
+node scripts/export_analyzer.cjs 'E:\Splatoon\sendou.ink-main'
+```
+
+浏览器检查使用 Playwright 和临时浏览器上下文。默认使用 Chrome，PowerShell 中可先设置 `$env:BROWSER_CHANNEL='msedge'` 切换至 Edge。
+
+```powershell
+node scripts/check_planner.cjs
+node scripts/check_analysis.cjs
 ```
 
 ## 个人数据 / Personal data
@@ -50,7 +78,7 @@ scripts/                  数据生成脚本
 ## 数据来源 / Credits
 
 - 武器参数、技能效果：游戏解包（版本 12.0）
-- 对物伤害：sendou.ink 的 `object-dmg.json`
+- 配装、对物与对枪分析使用本地 sendou.ink 仓库生成的计算结果。
 - 种子算法：xorshift32 + 品牌权重表 + 饮料券 30% 判定，与 splat3seedchecker 行为一致
 - 图标资源：游戏内素材
 
@@ -71,13 +99,11 @@ This project stands on work that is not mine. The following projects, tools and 
 
 ### sendou.ink
 
-- **[sendou.ink](https://sendou.ink)** / **[sendou-ink/sendou.ink](https://github.com/sendou-ink/sendou.ink)** —— 配装分析器的参数口径（AP 到效果值的换算、「提升到下一级」的显示逻辑、能力值表格结构）参照了这个项目；对物伤害数据（`object-dmg.json`）直接取自它的公开数据文件。
-  作者：**Sendou**（Sendouc）
-  许可：**AGPL-3.0**
+- **[sendou.ink](https://sendou.ink)** / **[sendou-ink/sendou.ink](https://github.com/sendou-ink/sendou.ink)** 提供[配装分析](https://sendou.ink/analyzer)、[对物分析](https://sendou.ink/object-damage-calculator)和[对枪分析](https://sendou.ink/comp-analyzer)的参考实现。作者 **Sendou**（Sendouc），仓库许可 **AGPL-3.0**。
 
- 本项目**没有**复制 sendou.ink 的源代码。它是一个 Remix + React + TypeScript 应用，而这里是纯静态 HTML + 原生 JavaScript，无法直接复用组件。参照的是它的**计算口径和数据结构**，UI 与实现全部重写。
+`scripts/export_analyzer.cjs` 在生成数据时调用参考仓库的计算模块，导出技能曲线、对物倍率与伤害、武器射程及弹道等。网页使用本地静态数据和原生 JavaScript 界面，运行时无需启动 sendou.ink。
 
-- **The stat calculation approach (AP to effect value, ability tables) follows sendou.ink, and the object damage dataset is taken from its public data files.** No source code was copied — this project is plain static HTML/vanilla JS, while sendou.ink is a Remix/React/TypeScript app. Only the calculation conventions and data structures were referenced; all code here is independently written.
+The exporter runs the calculator modules in a local sendou.ink checkout. The static app uses the exported results for build stats, object damage and weapon comparisons.
 
 ### 其他 / Others
 

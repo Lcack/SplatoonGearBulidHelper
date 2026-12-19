@@ -20,7 +20,7 @@
     '查看 AP 曲线': 'View AP curve',
     '拖动排序': 'Drag to reorder',
     '编辑这条': 'Edit this step',
-    '副技能': 'Sub ability',
+    '副技能': 'Sub ability', '小技能': 'Sub ability',
     '未规划': 'not planned',
     '主技能未规划': 'Main ability not planned',
     '射击枪': 'Shooter',
@@ -108,8 +108,10 @@
     '装备制作步骤': 'Crafting Steps', '统一规划': 'Unified', '头身脚三列': 'Head / Body / Shoes columns',
     '按装备分类': 'By gear', '按操作分类': 'By step', '喝饮料': 'with drink', '无': 'None', '任意': 'Any', '件': 'items', '装备库': 'Gear Library', '种子预测': 'Seed Predictor', '待完成装备': 'Pending Gear',
     '装备制作步骤': 'Crafting Steps', '已完成装备': 'Completed', '配装工具': 'Build Tools',
+    '预览': 'Preview', '已自动保存': 'Saved locally', '保存失败，请复制备份': 'Save failed. Copy your notes to back them up.',
+    '写下备忘，支持 Markdown…': 'Write a note. Markdown is supported…',
     '备忘录': 'Notes', '设置': 'Settings', '配装分析': 'Build Analyzer', '对物伤害': 'Object Damage',
-    '对枪分析': 'Duel Analyzer', '配装对比': 'Compare Builds',
+    '对物分析': 'Object Analyzer', '对枪分析': 'Composition Analyzer', '配装对比': 'Compare Builds',
 
     /* 通用 */
     '全部': 'All', '头': 'Head', '身': 'Body', '脚': 'Shoes', '头部': 'Headgear', '身体': 'Clothing', '鞋子': 'Shoes',
@@ -133,6 +135,8 @@
       'Imported gear accumulates. Re-importing only adds new gear and never overwrites existing records. Fill seeds on the Seed Predictor page.',
 
     /* 种子预测 */
+    '指定技能组合': 'Choose abilities', '最快 0.3 / 0.2': 'Fastest 0.3 / 0.2',
+    '目标组合': 'Target', '全部副技能': 'All sub abilities', '代价': 'Cost',
     '装备种子预测': 'Seed Prediction', '最优装备筛选': 'Best Gear Filter',
     '目标技能': 'Target Abilities', '目标技能组合': 'Target Ability Combo',
     '显示所有结果': 'All Results', '时间线': 'Timeline', '获取特定技能': 'Target Abilities',
@@ -147,7 +151,7 @@
       'Fill in the current seed first. You can type it here or set it once in the Gear Library.',
     '这件装备在数据里没有品牌信息。': 'No brand data for this gear in the dataset.',
     '没有结果': 'No results',
-    '至少选一个主技能或副技能。': 'Pick at least one main or sub ability.',
+    '至少指定一个主技能或小技能。': 'Pick at least one main or sub ability.',
     '至少选一个目标技能。': 'Pick at least one target ability.',
     '装备库里还没有带种子的装备。': 'No gear with seeds in the library yet.',
     '没有找到符合条件的装备。': 'No gear matched the filters.',
@@ -179,7 +183,7 @@
     '未选择': 'None', '战术饮料': 'Tacticooler',
     '主要武器': 'Main Weapon', '主要武器伤害': 'Main Damage', '次要武器': 'Sub Weapon',
     '次要武器效果抗性': 'Sub Resistance', '次要武器伤害抗性': 'Sub Damage Resistance',
-    '特殊武器': 'Special', '特殊武器伤害': 'Special Damage', '墨水效率': 'Ink Efficiency',
+    '特殊武器': 'Special', '特殊武器伤害': 'Special Damage', '墨汁效率': 'Ink Efficiency', '墨汁回复': 'Ink Recovery',
     '移动': 'Movement', '其他': 'Other',
     '射击间隔': 'Fire Interval', '射击乱数（地面）': 'Spread (ground)', '射击乱数（跳跃）': 'Spread (jump)',
     '墨汁消耗': 'Ink Cost', '使用后回墨间隔': 'Recovery Delay', '蓄满射程': 'Full Charge Range',
@@ -304,7 +308,7 @@
     while ((n = walker.nextNode())) nodes.push(n);
     nodes.forEach(function (node) {
       var parent = node.parentNode;
-      if (!parent || SKIP[parent.nodeName]) return;
+      if (!parent || SKIP[parent.nodeName] || parent.closest('[translate="no"]')) return;
       var raw = node.nodeValue;
       var trimmed = raw.trim();
       if (!trimmed) return;
@@ -434,7 +438,7 @@
     try {
       if (window.CALC && CALC.render) {
         var h = (location.hash || '').replace('#', '');
-        if (['calc-seed', 'calc-build', 'calc-object'].indexOf(h) >= 0) CALC.render(h);
+        if (['calc-seed', 'calc-build', 'calc-object','calc-comp'].indexOf(h) >= 0) CALC.render(h);
       }
     } catch (e) {}
   }, 0);
