@@ -25,6 +25,22 @@ async function check(page) {
   const lastPlan = () => page.evaluate(() => GEARS.at(-1).plan);
 
   await page.goto(pathToFileURL(resolve(__dirname, '../index.html')).href);
+  assert.equal(await page.locator('#view-gearlib input[type=file],#btnGlImport').count(),0);
+  await page.evaluate(() => GEAR_DATA.clear());
+  await visit('settings');
+  const upload = async (json, message) => {
+    const chooser = page.waitForEvent('filechooser');
+    await click('#btnGearImport');
+    await (await chooser).setFiles({
+      name:'test.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(json))
+    });
+    await page.waitForFunction(msg => document.querySelector('#gearMsg').textContent.includes(msg), message);
+  };
+  await upload({gear:{data:{headGears:{nodes:[{name:'导入测试帽',headGearId:101}]}}}},'新增 1 件');
+  await upload({GearDB:{HaveGearHeadMap:{101:{RandomContext:12345}}}},'回填种子 1 件');
+  await visit('gearlib');
+  assert.match(await page.innerText('#glGrid'),/导入测试帽/);
+  assert.equal(await page.evaluate(()=>Object.values(GEAR_DATA.load().gear)[0].seed),12345);
   await page.evaluate(() => {
     GEARS = [];
     DONE = [];
@@ -46,11 +62,50 @@ async function check(page) {
   await memo.press('Control+End');
   await memo.press('Enter');
   await page.keyboard.insertText('第二行\n第三行');
-  await click('#memoPreview');
-  assert.equal(await page.locator('#memoView h2').innerText(), '备忘录');
+  const heading = page.locator('#memoView h2');
+  assert.equal(await heading.innerText(), '备忘录');
+  await memo.press('Control+Home');
+  await heading.waitFor({state:'hidden'});
+  await memo.press('ArrowDown');
+  await heading.waitFor({state:'visible'});
+  await memo.press('Control+End');
+  await page.keyboard.insertText('\n- **测试**');
+  assert.equal(await page.locator('#memoView b').isVisible(),false);
+  await memo.press('ArrowUp');
+  await page.locator('#memoView .md-li b').waitFor({state:'visible'});
+  await memo.press('Control+a');
+  await heading.waitFor({state:'hidden'});
+  await page.keyboard.insertText('跨行替换');
+  assert.equal(await memo.inputValue(),'跨行替换');
+  await memo.press('Control+z');
+  assert.match(await memo.inputValue(),/第三行\n- \*\*测试\*\*$/);
+  await memo.press('Control+End');
+  await memo.press('Shift+Home');
+  await memo.press('Backspace');
+  await memo.press('Backspace');
+  await memo.press('Control+Home');
+  await click('#view-plan .memo-head h2');
+  await heading.waitFor({state:'visible'});
   await page.reload();
   await visit('plan');
   assert.equal(await memo.inputValue(), '## 备忘录\n第一行\n第二行\n第三行');
+
+  const note = ('## ' + '中文长标题'.repeat(35) + '\n> 引用\n\n**粗体**\n').repeat(10);
+  await memo.fill(note);
+  await memo.press('Control+End');
+  await page.waitForFunction(()=>{
+    const editor=document.querySelector('#memoEditor'),view=document.querySelector('#memoView');
+    return editor.scrollTop>0 && editor.scrollTop===view.scrollTop;
+  });
+  assert.ok(await page.evaluate(()=>{
+    const view=document.querySelector('#memoView');
+    return view.scrollHeight===document.querySelector('#memoEditor').scrollHeight &&
+      [...view.querySelectorAll('.md-render')].every(el=>el.scrollHeight<=el.clientHeight);
+  }));
+  await memo.press('Control+Home');
+  await click('#view-plan .memo-head h2');
+  await memo.click({position:{x:1,y:14}});
+  assert.equal(await memo.evaluate(el=>el.selectionStart),3);
 
   const bothOrders = await page.evaluate(() => {
     const target = ['SpecialIncrease_Up', 'MainInk_Save'];
@@ -145,7 +200,7 @@ async function check(page) {
     const page = await browser.newPage({ locale: 'zh-CN' });
     page.setDefaultTimeout(6000);
     await check(page);
-    console.log('备忘录、目标技能、种子筛选及分部位局数检查通过');
+    console.log('设置页导入、备忘录即时渲染、目标技能、种子筛选及分部位局数检查通过');
   } finally {
     await browser.close();
   }

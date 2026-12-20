@@ -280,24 +280,35 @@ textarea{background:var(--panel2);border:1px solid var(--border);color:var(--tex
   text-align:left;white-space:pre-line;opacity:0;visibility:hidden;transition:opacity .12s;
   z-index:40;box-shadow:0 6px 18px rgba(0,0,0,.55);pointer-events:none}
 .iinfo:hover::after{opacity:1;visibility:visible}
-.memo{border:1px solid var(--border);border-radius:10px;background:var(--panel);
-  padding:14px 16px;min-height:60vh;font-size:14px;line-height:1.85}
-.memo .mdline{min-height:1.85em;white-space:pre-wrap;overflow-wrap:anywhere}
-#memoEditor{display:block;width:100%;height:65vh;resize:vertical;color:var(--text);font-family:inherit}
-#memoEditor:focus{outline:1px solid var(--accent)}
-#memoEditor[hidden]{display:none}
-#memoStatus{align-self:center;margin-left:auto}
-.memo h1,.memo h2,.memo h3{margin:8px 0 2px}
+.memo-head{display:flex;align-items:baseline;justify-content:space-between}
+.memo{border:1px solid var(--border);border-radius:10px;background:var(--panel);padding:14px 16px}
+.memo:focus-within{border-color:var(--accent)}
+.memo-body{position:relative;font-size:15px;line-height:28px}
+#memoEditor,#memoView{font:inherit;white-space:pre-wrap;overflow-wrap:break-word;tab-size:4}
+#memoEditor{display:block;width:100%;height:65vh;min-height:140px;resize:vertical;scrollbar-gutter:stable;
+  border:0;padding:0;background:transparent;outline:none;box-shadow:none;border-radius:0}
+#memoView{position:absolute;left:0;top:0;overflow:hidden;pointer-events:none;user-select:none}
+.memo .mdline{position:relative;min-height:1lh}
+.memo .mdline::before{content:attr(data-raw);display:block;visibility:hidden}
+.memo .md-render{position:absolute;inset:0;overflow:hidden;background:var(--panel)}
+.memo .editing .md-render{visibility:hidden}
+.memo .compact :is(h1,h2,h3,b,code){font:inherit;padding:0}
+.memo .compact :is(h1,h2,h3,b){text-shadow:.4px 0 currentColor}
+.memo .compact :is(.md-li,.md-ol,.md-check,.md-quote){padding-left:0}
+.memo .compact .md-li::before{display:none}
+.memo h1,.memo h2,.memo h3{margin:0;line-height:28px}
 .memo h1{font-size:20px}
-.memo h2{font-size:17px}
-.memo h3{font-size:15px}
+.memo h2{font-size:18px}
+.memo h3{font-size:16px}
+.memo a{color:var(--accent);pointer-events:auto}
 .memo .md-li{padding-left:16px;position:relative}
 .memo .md-li::before{content:'•';position:absolute;left:4px;color:var(--muted)}
 .memo .md-ol{padding-left:6px}
 .memo .md-quote{border-left:3px solid var(--border);padding-left:10px;color:var(--muted)}
-.memo .md-hr{border-top:1px solid var(--border);margin:10px 0;height:0}
+.memo .md-hr{border-top:1px solid var(--border);margin-top:14px}
 .memo .md-check{display:flex;gap:7px;align-items:center;padding-left:4px}
-.memo .md-check input{accent-color:var(--accent)}
+.memo .md-check input{accent-color:var(--accent);margin:0}
+.memo .md-check span{min-width:0}
 .memo code{background:var(--panel2);padding:1px 5px;border-radius:4px;font-size:13px}
 img[src=""],img[src$="/"]{display:none}
 /* ---- 计算模块 ---- */
@@ -731,14 +742,13 @@ html:not([data-theme="light"]) .comp-icons img{filter:url(#weaponOutline)}
     </section>
 
     <section class="view" id="view-plan">
-      <h2>备忘录</h2>
-      <div class="tabs">
-        <button class="tab on" id="memoEdit" aria-pressed="true">编辑</button>
-        <button class="tab" id="memoPreview" aria-pressed="false">预览</button>
-        <span class="hint" role="status" id="memoStatus"></span>
+      <div class="memo-head"><h2>备忘录</h2><span class="hint" role="status" id="memoStatus"></span></div>
+      <div class="memo">
+        <div class="memo-body">
+          <textarea id="memoEditor" aria-label="备忘录" placeholder="写下备忘，支持 Markdown…"></textarea>
+          <div id="memoView" translate="no" aria-hidden="true"><div id="memoLines"></div></div>
+        </div>
       </div>
-      <textarea class="memo" id="memoEditor" aria-label="备忘录" placeholder="写下备忘，支持 Markdown…"></textarea>
-      <div class="memo" id="memoView" translate="no" hidden></div>
     </section>
 
     <section class="view" id="view-done">
@@ -772,8 +782,6 @@ html:not([data-theme="light"]) .comp-icons img{filter:url(#weaponOutline)}
           <div class="grp" id="glSlotFilter"><label>部位</label></div>
           <input type="text" id="glSearch" placeholder="搜索装备名…" style="width:200px">
           <button class="ghost" id="btnGlClear">清空筛选</button>
-          <button class="primary" id="btnGlImport">导入 gear json</button>
-          <input type="file" id="gearFileLib" accept=".json,application/json" hidden>
         </div>
         <div class="frow fskill"><label class="flabel">技能</label><div class="grp grow" id="glSkillFilter"></div></div>
         <div class="frow"><div class="grp grow" id="glBrandFilter"><label>品牌</label></div></div>
@@ -1696,7 +1704,7 @@ function renderDone(){
     : list.map(cardDone).join('');
 }
 
-/* ---------------- 备忘录（全文编辑与 Markdown 预览） ---------------- */
+/* ---------------- 备忘录（全文编辑与 Markdown 即时预览） ---------------- */
 const PLAN_KEY = 'splat3_gear_plan';
 const memoEditor = $('#memoEditor');
 
@@ -1719,27 +1727,82 @@ function mdLine(line){
   if(m = line.match(/^\s*[-*]\s+\[([ xX])\]\s+(.*)$/))
     return `<div class="md-check"><input type="checkbox" disabled ${m[1].toLowerCase() === 'x' ? 'checked' : ''}><span>${mdInline(m[2])}</span></div>`;
   if(m = line.match(/^\s*[-*]\s+(.*)$/)) return `<div class="md-li">${mdInline(m[1])}</div>`;
-  if(m = line.match(/^\s*\d+\.\s+(.*)$/)) return `<div class="md-ol">${mdInline(m[1])}</div>`;
+  if(m = line.match(/^\s*\d+\.\s+(.*)$/)) return `<div class="md-ol">${mdInline(line.trimStart())}</div>`;
   if(m = line.match(/^\s*>\s?(.*)$/)) return `<div class="md-quote">${mdInline(m[1])}</div>`;
   return `<div>${mdInline(line)}</div>`;
+}
+// 文本框始终保存整篇原文，排版层不参与输入、选区、撤销或输入法合成。
+const memoView = $('#memoView');
+const memoLines = $('#memoLines');
+let memoRows = [];
+let editRows = [];
+function fitMemoRows(rows){
+  // 标题放大后若会多折一行，则保持正文行高与字号，避免截掉末尾。
+  const formatted = rows.filter(r=>r.el.firstElementChild);
+  for(const row of formatted) row.el.classList.remove('compact');
+  const large = formatted.filter(r=>r.el.firstElementChild.scrollHeight > r.el.clientHeight);
+  for(const row of large) row.el.classList.add('compact');
 }
 function loadMemo(){
   memoEditor.value = localStorage.getItem(PLAN_KEY) || '';
 }
+function alignMemo(){
+  const width = memoEditor.clientWidth;
+  if(width !== memoView.clientWidth){
+    memoView.style.width = width + 'px';
+    if(width) fitMemoRows(memoRows);
+  }
+  memoView.style.height = memoEditor.clientHeight + 'px';
+  memoView.scrollTop = memoEditor.scrollTop;
+}
+function updateMemoSelection(){
+  const active = [];
+  if(document.activeElement === memoEditor){
+    const start = memoEditor.selectionStart, end = memoEditor.selectionEnd;
+    for(const row of memoRows){
+      if(row.start > end || (row.start === end && end > start)) break;
+      if(row.start + row.raw.length >= start) active.push(row);
+    }
+  }
+  if(editRows.length === active.length && editRows.every((row,i)=>row === active[i]))return;
+  for(const row of editRows) row.el.classList.remove('editing');
+  for(const row of active) row.el.classList.add('editing');
+  editRows = active;
+}
 function renderMemo(){
-  const preview = memoEditor.hidden;
-  $('#memoView').hidden = !preview;
-  for(const btn of [$('#memoEdit'), $('#memoPreview')]){
-    const active = (btn.id === 'memoPreview') === preview;
-    btn.classList.toggle('on', active);
-    btn.setAttribute('aria-pressed', String(active));
+  const lines = memoEditor.value.split('\n');
+  // 只替换内容发生变化的行。原文占位负责自动折行，标题等样式不会改变后续行的位置。
+  let first = 0, last = lines.length, prev = memoRows.length;
+  while(first < last && lines[first] === memoRows[first]?.raw) first++;
+  while(prev > first && last > first && lines[last-1] === memoRows[prev-1].raw){ last--; prev--; }
+  if(first !== last || first !== prev){
+    for(let i = first; i < prev; i++) memoRows[i].el.remove();
+    const fragment = document.createDocumentFragment();
+    const added = lines.slice(first,last).map(raw=>{
+      const el = document.createElement('div');
+      el.className = 'mdline';
+      el.dataset.raw = raw;
+      const html = mdLine(raw);
+      if(html && html !== '<div>'+esc(raw)+'</div>'){
+        el.innerHTML = '<div class="md-render">'+html+'</div>';
+      }
+      fragment.appendChild(el);
+      return {el,raw};
+    });
+    memoLines.insertBefore(fragment,memoRows[prev]?.el || null);
+    fitMemoRows(added);
+    memoRows = memoRows.slice(0,first).concat(added,memoRows.slice(prev));
+    let offset = first ? memoRows[first-1].start + memoRows[first-1].raw.length + 1 : 0;
+    for(let i=first; i<memoRows.length; i++){
+      memoRows[i].start = offset;
+      offset += memoRows[i].raw.length + 1;
+    }
   }
-  if(preview){
-    $('#memoView').innerHTML = memoEditor.value.split('\n').map(line =>
-      '<div class="mdline">' + mdLine(line) + '</div>').join('');
-  }
+  updateMemoSelection();
+  alignMemo();
 }
 memoEditor.addEventListener('input', () => {
+  renderMemo();
   try {
     localStorage.setItem(PLAN_KEY, memoEditor.value);
     $('#memoStatus').textContent = T('已自动保存');
@@ -1747,8 +1810,50 @@ memoEditor.addEventListener('input', () => {
     $('#memoStatus').textContent = T('保存失败，请复制备份');
   }
 });
-$('#memoPreview').onclick = () => { memoEditor.hidden = true; renderMemo(); };
-$('#memoEdit').onclick = () => { memoEditor.hidden = false; renderMemo(); memoEditor.focus(); };
+// 点击排版后的文字时，将点击的字符映射回原文，跳过标题、强调等标记。
+// 拖选、双击选词和 Shift 选区仍交给浏览器处理。
+let memoClickOffset = null;
+memoEditor.addEventListener('mousedown',e=>{
+  memoClickOffset = null;
+  if(e.button !== 0 || e.detail !== 1 || e.shiftKey || !document.caretPositionFromPoint)return;
+  const row = memoRows.find(r=>{
+    const box = r.el.getBoundingClientRect();
+    return box.top <= e.clientY && box.bottom > e.clientY;
+  });
+  const body = row?.el.firstElementChild;
+  if(!body || row.el.classList.contains('editing'))return;
+  body.style.pointerEvents = 'auto';
+  const pos = document.caretPositionFromPoint(e.clientX,e.clientY);
+  body.style.pointerEvents = '';
+  if(!pos || !body.contains(pos.offsetNode))return;
+  const walker = document.createTreeWalker(body,NodeFilter.SHOW_TEXT);
+  let offset = 0;
+  while(walker.nextNode()){
+    const node = walker.currentNode;
+    const i = row.raw.indexOf(node.data,offset);
+    if(i === -1)return;
+    if(node === pos.offsetNode){
+      memoClickOffset = row.start + i + pos.offset;
+      return;
+    }
+    offset = i + node.length;
+  }
+});
+memoEditor.addEventListener('click',()=>{
+  if(memoClickOffset !== null && memoEditor.selectionStart === memoEditor.selectionEnd){
+    memoEditor.setSelectionRange(memoClickOffset,memoClickOffset);
+    updateMemoSelection();
+  }
+  memoClickOffset = null;
+});
+memoEditor.addEventListener('scroll',alignMemo);
+new ResizeObserver(alignMemo).observe(memoEditor);
+for(const event of ['focus','blur','select','keyup','pointerup','selectionchange']){
+  memoEditor.addEventListener(event,updateMemoSelection);
+}
+document.addEventListener('selectionchange',()=>{
+  if(document.activeElement===memoEditor)updateMemoSelection();
+});
 
 /* ---------------- 渲染入口 ---------------- */
 function render(){
@@ -2385,9 +2490,9 @@ if(location.hash === '#add') setTimeout(openPicker, 150);
 <script src="data/calc.js?v=14"></script>
 <script src="data/composition.js?v=2"></script>
 <script src="data/settings.js?v=4"></script>
-<script src="data/gearlib.js?v=5"></script>
+<script src="data/gearlib.js?v=6"></script>
 <script src="data/seed-extra.js?v=11"></script>
-<script src="data/i18n.js?v=5"></script>
+<script src="data/i18n.js?v=6"></script>
 <script>
 (function(){
   if (!window.I18N) return;

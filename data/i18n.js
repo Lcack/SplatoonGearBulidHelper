@@ -74,7 +74,7 @@
     '已有种子的装备不会被覆盖。已升级过的装备会自动向后推进匹配。': 'Gear that already has a seed is left alone. Gear that has been upgraded is matched by advancing the initial seed.',
     '这个 ID 来自 JSON 的 key 字段（NPLN 用户 ID），JSON 本身不含装备种子。': 'This ID comes from the JSON key field (NPLN user ID). The JSON itself carries no gear seeds.',
     '还没有导入观星数据。在 nxapi 里用 splatoon3-seed 生成 json，然后在这里导入。': 'No seed data imported yet. Generate a JSON with nxapi\'s splatoon3-seed, then import it here.',
-    '还没有导入观星数据。去「设置 → 观星数据」导入 gear json，或点右上角的导入按钮。': 'No seed data yet. Go to Settings → Seed data and import a gear JSON, or use the import button above.',
+    '还没有导入观星数据。请到「设置 → 观星数据」导入 gear json。': 'No seed data yet. Go to Settings → Seed data and import a gear JSON.',
     '清除全部观星装备数据？装备库里导入的记录会一起清空。': 'Clear all seed data? Imported gear records will be removed as well.',
     '至少加一个步骤或选一个主技能': 'Add at least one step or pick a main ability',
     '不是本工具导出的备份文件': 'This is not a backup file exported by this tool',

@@ -78,7 +78,7 @@
     var arr = filtered();
     if (!arr.length) {
       grid.innerHTML = '<div class="emptyhint">' +
-        (c.total ? '没有符合条件的装备。' : '还没有导入观星数据。去「设置 → 观星数据」导入 gear json，或点右上角的导入按钮。') +
+        (c.total ? '没有符合条件的装备。' : '还没有导入观星数据。请到「设置 → 观星数据」导入 gear json。') +
         '</div>';
       return;
     }
@@ -279,37 +279,6 @@
   }
 
   function bind() {
-    var btn = $('#btnGlImport'), file = $('#gearFileLib');
-    if (btn && file) {
-      btn.addEventListener('click', function () { file.click(); });
-      file.addEventListener('change', function () {
-        var f = file.files && file.files[0];
-        if (!f) return;
-        var r = new FileReader();
-        r.onload = function () {
-          try {
-            var json = JSON.parse(r.result);
-            if (json.GearDB) {
-              var seeds = D.parseSeedDb(json);
-              var store = D.load();
-              var rr = D.mergeSeeds(store, seeds);
-              D.save(store);
-              alert('导入 seedchecker 数据库：回填种子 ' + rr.filled + ' 件，种子为 0 的 ' + rr.zero +
-                ' 件，装备库里没有的 ' + rr.missing + ' 件');
-            } else {
-              var parsed = D.parse(json);
-              var res = D.merge(D.load(), parsed);
-              D.save(res.db);
-              alert('导入成功：新增 ' + res.added + ' 件，更新 ' + res.updated + ' 件');
-            }
-            render();
-            if (window.SETTINGS) window.SETTINGS.render();
-          } catch (e) { alert('导入失败：' + e.message); }
-        };
-        r.readAsText(f);
-        file.value = '';
-      });
-    }
     var search = $('#glSearch');
     if (search) search.addEventListener('input', function () { state.q = search.value.trim(); render(); });
     var clr = $('#btnGlClear');
