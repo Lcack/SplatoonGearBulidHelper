@@ -53,6 +53,8 @@
     '每局约': 'About',
     '经验': 'EXP',
     '数据备份': 'Data backup',
+    '包含装备种子和完整变更记录': 'Includes gear seeds and their full history',
+    '当前装备': 'Current gear', '全部装备': 'All gear',
     '导出全部数据': 'Export all data',
     '导入全部数据': 'Import all data',
     'SeedKey（自动计算新装备种子）': 'SeedKey (auto-derive gear seeds)',
@@ -110,6 +112,7 @@
     '装备制作步骤': 'Crafting Steps', '已完成装备': 'Completed', '配装工具': 'Build Tools',
     '预览': 'Preview', '已自动保存': 'Saved locally', '保存失败，请复制备份': 'Save failed. Copy your notes to back them up.',
     '写下备忘，支持 Markdown…': 'Write a note. Markdown is supported…',
+    '缺少的装备': 'Missing gear', '计入临时祭典T恤': 'Include temporary Splatfest Tee',
     '备忘录': 'Notes', '设置': 'Settings', '配装分析': 'Build Analyzer', '对物伤害': 'Object Damage',
     '对物分析': 'Object Analyzer', '对枪分析': 'Composition Analyzer', '配装对比': 'Compare Builds',
 
@@ -135,11 +138,16 @@
       'Imported gear accumulates. Re-importing only adds new gear and never overwrites existing records. Fill seeds on the Seed Predictor page.',
 
     /* 种子预测 */
-    '指定技能组合': 'Choose abilities', '最快 0.3 / 0.2': 'Fastest 0.3 / 0.2',
+    '指定技能组合': 'Choose abilities', '最快技能组合': 'Fastest ability combos',
     '目标组合': 'Target', '全部副技能': 'All sub abilities', '代价': 'Cost',
     '装备种子预测': 'Seed Prediction', '最优装备筛选': 'Best Gear Filter',
     '目标技能': 'Target Abilities', '目标技能组合': 'Target Ability Combo',
     '显示所有结果': 'All Results', '时间线': 'Timeline', '获取特定技能': 'Target Abilities',
+    '正向': 'Forward', '反向': 'Backward', '种子变更记录': 'Seed history', '种子历史': 'Seed history',
+    '变更记录': 'Changes', '撤销完成': 'Undo completion', '变更前': 'Before', '变更后': 'After',
+    '搜索装备名或种子': 'Search gear or seed', '加载更多': 'Load more',
+    '已同步，取消勾选后可编辑': 'Synced. Uncheck before editing.',
+    '记录保存在本机，随全站备份导出。取消勾选可撤销对应的种子变更。': 'Stored locally and included in backups. Uncheck a step to reverse its change.',
     '显示数量': 'Show', '筛选': 'Filter', '重置条件': 'Reset', '允许使用碎片': 'Allow Chunks',
     '大圆圈 = 装备自身的主技能（不限则不限制）；三个小圆圈 = 希望刷出来的副技能':
       'Large circle = the gear\'s own main ability (empty = any); three small circles = sub abilities you want.',

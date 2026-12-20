@@ -15,6 +15,8 @@
 运行：
   python scripts/build_game_data.py
 """
+import argparse
+from pathlib import Path
 import json
 import os
 import re
@@ -80,15 +82,59 @@ def strip_params(node):
     return node
 
 
+def extract_rewards(root):
+    """提取额外奖励表。只保留与装备有关的记录。"""
+    root = Path(root)
+    mush = root / "data/mush/1200"
+    params = root / "data/parameter/1200"
+    rewards = {}
+
+    def records(path):
+        return json.loads(path.read_text(encoding="utf-8-sig"))
+
+    def items(obj):
+        return sorted(set(re.findall(r"(?:Hed|Clt|Shs)_[A-Za-z0-9]+", str(obj))))
+
+    def add(row, method, value):
+        rewards.setdefault(row, {}).setdefault(method, []).append(value)
+
+    for path in sorted((params / "catalog/Book").glob("Ctl_Season*.json")):
+        season = int(re.search(r"Season([0-9]+)", path.name)[1])
+        for level, item in enumerate(records(path)["ItemArray"], 1):
+            for row in items(item.get("GearInfo")):
+                add(row, "catalog", [season, level])
+    for amiibo in records(mush / "AmiiboData.json"):
+        for row in items([v for k, v in amiibo.items() if k.startswith("Reward")]):
+            add(row, "amiibo", amiibo["__RowId"].split("_", 1)[1])
+    for gift in records(mush / "LaunchRewardData.json"):
+        if "Reward_News_" in gift["__RowId"]:
+            for row in items(gift["Reward"]):
+                add(row, "news", gift["Id"])
+    for row in items(records(root / "sr_gear.json")):
+        add(row, "salmon", True)
+    for row in items(records(params / "misc/spl__MissionRewardTable.spl__MissionRewardTable.json")):
+        add(row, "hero", True)
+    return rewards
+
+
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--rewards-from", help="本地 splat3-main 根目录，用于更新装备奖励索引")
+    args = parser.parse_args()
+    reward_path = Path(HERE) / "gear_rewards.json"
+    if args.rewards_from:
+        rewards = extract_rewards(args.rewards_from)
+        if not any("catalog" in r for r in rewards.values()):
+            raise ValueError("未找到目录奖励表")
+        reward_path.write_text(json.dumps(rewards, sort_keys=True, separators=(",", ":")), encoding="utf8")
+    rewards = json.loads(reward_path.read_text(encoding="utf8"))
     lang = load("language", "CNzh.json")
     name_main = pairs_to_dict(lang["CommonMsg/Weapon/WeaponName_Main"])
     name_sub = pairs_to_dict(lang["CommonMsg/Weapon/WeaponName_Sub"])
     name_special = pairs_to_dict(lang["CommonMsg/Weapon/WeaponName_Special"])
-    # 装备名表的 key 去掉了 Hed_/Clt_/Shs_ 前缀
-    name_gear = {}
-    for slot in ("Head", "Clothes", "Shoes"):
-        name_gear.update(pairs_to_dict(lang["CommonMsg/Gear/GearName_" + slot]))
+    # 不同部位共用短编号，如 AMB000。保留部位，避免鞋名覆盖衣服和头饰。
+    name_gear = {part.lower(): pairs_to_dict(lang["CommonMsg/Gear/GearName_" + part])
+                 for part in ("Head", "Clothes", "Shoes")}
     name_brand = pairs_to_dict(lang["CommonMsg/Gear/GearBrandName"])
     name_skill = pairs_to_dict(lang["CommonMsg/Gear/GearPowerName"])
     name_type = pairs_to_dict(lang["CommonMsg/Weapon/WeaponTypeName"])
@@ -274,8 +320,17 @@ def main():
                 "brand": g.get("Brand"),
                 "slot": slot,
                 "mainSkill": g.get("Skill"),
-                "name": name_gear.get(short, row),
+                "name": name_gear[slot].get(short, row),
+                "id": g["Id"],
+                "source": g["HowToGet"],
             }
+
+            gear[row].update(rewards.get(row, {}))
+            if g["HowToGet"] == "Shop":
+                gear[row]["price"] = g["Price"]
+            elif g["HowToGet"] == "Uroko":
+                gear[row]["scales"] = [g["UrokoPrice"][metal + "UrokoNum"]
+                                       for metal in ("Bronze", "Silver", "Gold")]
 
     data = {
         "version": VERSION,

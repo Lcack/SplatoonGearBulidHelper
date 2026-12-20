@@ -48,6 +48,8 @@
           brandName: (n.brand && n.brand.name) || '',
           main: skillIdByName(n.primaryGearPower && n.primaryGearPower.name),
           mainName: (n.primaryGearPower && n.primaryGearPower.name) || '',
+          // 槽位数来自装备清单。种子库回填技能时，技能数组长度可能不同。
+          subSlots: Array.isArray(n.additionalGearPowers) ? powers.length : undefined,
           subs: powers.map(function (p) {
             return p && p.gearPowerId !== -1 ? skillIdByName(p.name) : null;
           }),
@@ -98,6 +100,7 @@
         old.brandName = g.brandName || old.brandName;
         old.main = g.main || old.main;
         old.mainName = g.mainName || old.mainName;
+        if (g.subSlots != null) old.subSlots = g.subSlots;
         if (newKnown >= oldKnown) old.subs = g.subs;
         if (old.seed == null && g.seed != null) old.seed = g.seed;
         old.lastImport = parsed.ts;
@@ -170,7 +173,11 @@
       if (s.seed) { g.seed = s.seed; filled++; } else { zero++; }
       if (s.skills && s.skills.filter(Boolean).length) {
         var cur = (g.subs || []).filter(Boolean).length;
-        if (cur === 0) { g.subs = s.skills; skills++; }
+        if (cur === 0) {
+          if (g.subSlots == null && g.subs?.length) g.subSlots = g.subs.length;
+          g.subs = s.skills;
+          skills++;
+        }
       }
     });
     return { filled: filled, zero: zero, missing: missing, skills: skills };

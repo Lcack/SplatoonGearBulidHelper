@@ -71,7 +71,7 @@ h2{font-size:17px;margin:0 0 16px}
   background:var(--panel2);border:1px solid var(--border);cursor:pointer;font-size:12px;color:var(--muted)}
 .chip img{width:18px;height:18px;object-fit:contain}
 .chip.on{background:rgba(168,130,255,.22);border-color:var(--accent);color:#fff}
-input[type=text],input[type=number],select,textarea{background:var(--panel2);border:1px solid var(--border);
+input[type=text],input[type=search],input[type=number],select,textarea{background:var(--panel2);border:1px solid var(--border);
   color:var(--text);border-radius:7px;padding:6px 9px;font:inherit;outline:none}
 input:focus,select:focus,textarea:focus{border-color:var(--accent)}
 button{font:inherit;background:var(--panel2);color:var(--text);border:1px solid var(--border);
@@ -128,6 +128,7 @@ button.ghost{background:transparent}
 .circles{display:flex;gap:10px;align-items:center}
 .cir{border-radius:50%;background:var(--panel2);border:2px solid var(--border);cursor:pointer;
   display:flex;align-items:center;justify-content:center;user-select:none;color:var(--muted);font-size:13px}
+.circles button.cir{padding:0}
 .cir.big{width:34px;height:34px}
 .cir.small{width:24px;height:24px;font-size:11px}
 .cir.s1{border-color:var(--ok);color:var(--ok)}
@@ -148,6 +149,22 @@ button.ghost{background:transparent}
   padding:10px;background:var(--panel2);border-radius:8px}
 .planrow label{color:var(--muted);font-size:12px}
 .planrow img.pv{width:24px;height:24px;object-fit:contain}
+#planRow{display:grid;grid-template-columns:repeat(auto-fit,minmax(143px,1fr))}
+#planRow label{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#planRow select{min-width:0;flex:1;font-size:13px;background:var(--panel)}
+@supports (appearance:base-select){
+  #planRow select,#planRow select::picker(select){appearance:base-select}
+  #planRow select{align-items:center;padding:5px 7px;gap:4px}
+  #planRow select::picker(select){background:var(--panel);color:var(--text);border:1px solid var(--border);
+    border-radius:9px;min-width:158px;max-height:min(52vh,380px);padding:4px;box-shadow:0 8px 22px #0004}
+  #planRow selectedcontent,#planRow option{display:flex;align-items:center;gap:7px;min-width:0}
+  #planRow selectedcontent span{overflow:hidden;text-overflow:ellipsis}
+  #planRow option{padding:6px 9px;border-radius:6px;cursor:pointer}
+  #planRow option:checked{background:var(--panel2);color:var(--accent)}
+  #planRow option:hover,#planRow option:focus-visible{background:var(--accent2);color:white}
+  #planRow option::checkmark{order:1;margin-left:auto}
+  #planRow select img{width:21px;height:21px;flex:none;object-fit:contain}
+}
 #atSteps .steplist,.steplist{display:block}
 #atSteps{margin-top:6px}
 .tabsep{width:1px;background:var(--border);margin:4px 6px}
@@ -319,6 +336,11 @@ img[src=""],img[src$="/"]{display:none}
 .calc-slot label{width:32px;color:var(--muted);font-size:12px;flex:0 0 auto}
 .calc-slot select{flex:1;min-width:0}
 .calc-out{margin-top:8px}
+.seed-results{overflow-x:auto}
+.seed-results table{table-layout:fixed;min-width:650px}
+.seed-results .seed-anchor{background:var(--panel2);color:var(--accent);font-weight:600}
+.seed-results button,.seed-results .mono{white-space:nowrap}
+html:lang(en) .seed-results table{min-width:820px}
 .calc-table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--border);border-radius:10px;overflow:hidden}
 .calc-table.narrow{width:auto;min-width:560px}
 .calc-table th{text-align:left;font-size:12px;color:var(--muted);font-weight:500;padding:8px 10px;
@@ -388,6 +410,7 @@ html[lang="en"] .ba-rowlabel{min-width:46px;width:auto}
 .seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden}
 .seg button{border:none;border-radius:0;background:var(--panel2);color:var(--muted);padding:6px 14px;font-size:12px}
 .seg button.on{background:var(--accent2);color:#fff}
+#flModes{margin-bottom:14px;vertical-align:top}
 .objdot{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;
   border-radius:50%;background:var(--panel2);border:1px solid var(--border);font-size:11px;
   color:var(--accent);margin-right:5px;vertical-align:-5px}
@@ -407,6 +430,47 @@ html[lang="en"] .ba-rowlabel{min-width:46px;width:auto}
 .timeline-svg .tnode.drink rect{stroke:#c0504d}
 .route{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:10px 14px;margin-bottom:10px}
 /* ---- 装备库卡片 ---- */
+.gl-heading,.gl-summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.gl-heading{margin-bottom:14px}
+.gl-heading h2,#glSummary{margin:0}
+#gearCollection,#seedHistory{width:min(1160px,96vw);max-width:96vw;max-height:92vh;margin:auto;padding:0;
+  background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:14px;box-shadow:0 14px 54px #0006}
+#gearCollection::backdrop,#seedHistory::backdrop{background:rgba(0,0,0,.64)}
+#seedHistory{width:min(980px,96vw)}
+#seedHistory .gl-heading{gap:12px}
+#seedLogScroll{margin:14px 0;max-height:56vh;overflow:auto}
+#seedLogScroll th{position:sticky;top:0;background:var(--panel2);white-space:nowrap}
+#seedLogScroll td{font-size:13px}
+#seedLogScroll .mono,#seedLogScroll time{white-space:nowrap}
+#seedLogScroll small{display:block;color:var(--muted);margin-top:3px}
+#seedLogScroll .seed-result{color:var(--accent)}
+#seedNotice{position:fixed;bottom:32px;left:50%;transform:translateX(-50%);z-index:9999;
+  max-width:min(90vw,640px);padding:10px 16px;background:var(--panel2);border:1px solid var(--accent2);
+  border-radius:10px;box-shadow:0 6px 24px #0005;pointer-events:none;font-size:13px}
+#seedNotice:empty{display:none}
+.card .undo-finish{font-size:12px;padding:4px 9px;align-self:flex-start}
+#seedHistory .calc-table th{width:auto}
+#seedHistory .calc-table{overflow:visible}
+#seedHistory [hidden]{display:none}
+#csTabs{flex-wrap:wrap}
+#csSeedHistory{margin-left:auto;padding:7px 14px;white-space:nowrap}
+.gl-dialog-body{padding:20px}
+.gl-summary label{font-size:13px;color:var(--muted);cursor:pointer}
+.gl-summary input{accent-color:var(--accent2);vertical-align:middle}
+#glBar{display:block;width:100%;height:10px;margin:8px 0;accent-color:var(--accent2)}
+#glColumns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
+#glColumns section{border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--bg)}
+#glColumns h3{margin:0;display:flex;align-items:center;gap:9px;background:var(--panel2);font-size:16px;padding:10px 12px}
+#glColumns h3 span,#glColumns small{font-size:12px;font-weight:400;color:var(--muted)}
+#glColumns h3 strong{margin-left:auto;color:var(--accent);font-size:13px}
+#glColumns ul{margin:0;list-style:none;padding:0 12px;overflow:auto;max-height:55vh;overscroll-behavior:contain}
+#glColumns li{display:flex;align-items:center;gap:12px;padding:9px 0}
+#glColumns li+li{border-top:1px solid var(--border)}
+#glColumns li b{font-size:13px}
+#glColumns img{background:var(--panel2);border-radius:7px;object-fit:contain}
+#glColumns small{display:block;margin-top:3px}
+#glColumns p{text-align:center;color:var(--ok)}
+@media(max-width:760px){#glColumns{grid-template-columns:1fr}#glColumns ul{max-height:40vh}}
 .gl-card{padding:12px;gap:10px}
 .gl-head{display:flex;gap:10px;align-items:center}
 .gl-gearimg{width:52px;height:52px;object-fit:contain;background:var(--panel2);border-radius:8px;flex:0 0 auto}
@@ -552,7 +616,21 @@ html:not([data-theme="light"]) img[src*="/Wsp_"]{filter:url(#specialInk)}
 .fl-table .sc.small{width:21px;height:21px}
 .fl-table .sc img{width:90%;height:90%}
 .fl-cost{font-weight:700;color:var(--accent)}
-.fl-name{display:flex;align-items:center;gap:6px}
+.fl-table .fl-count-col{width:54px}
+.fl-table .fl-advance-col{width:68px}
+.fl-table .fl-brand-col{width:clamp(132px,12vw,200px)}
+.fl-table .fl-ticket-col{width:clamp(100px,10vw,144px)}
+.fl-table th:nth-child(7),.fl-table .fl-row td:nth-child(7){padding-inline:5px}
+.fl-table th,.fl-table [data-use2],.fl-table .fl-brand,.fl-table .fl-dk{white-space:nowrap}
+#flOut .fl-table td.num{width:auto;white-space:nowrap}
+.fl-name{display:grid;grid-template-columns:20px clamp(9em,11vw,13em) 1.4em max-content;align-items:center;column-gap:7px}
+html:lang(en) .fl-name{grid-template-columns:20px clamp(10em,13vw,15em) 3em max-content}
+.fl-item-name{overflow-wrap:anywhere}
+.fl-name .calc-ap{margin:0;white-space:nowrap}
+.fl-badges{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.fl-name .calc-rate{white-space:nowrap}
+.fl-name .fl-slots{color:#ff8086;border-color:currentColor;background:rgba(235,58,67,.09)}
+html[data-theme="light"] .fl-name .fl-slots{color:#bc252e}
 .sw{position:relative;display:inline-block;width:40px;height:22px;flex:0 0 auto}
 .sw input{opacity:0;width:0;height:0;position:absolute}
 .sw .sl{position:absolute;inset:0;background:var(--border);border-radius:22px;transition:.18s;cursor:pointer}
@@ -728,7 +806,9 @@ html:not([data-theme="light"]) .comp-icons img{filter:url(#weaponOutline)}
     </section>
 
     <section class="view" id="view-todo">
-      <h2>装备制作步骤</h2>
+      <div class="gl-heading"><h2>装备制作步骤</h2>
+        <button class="ghost" data-seed-log aria-haspopup="dialog">种子变更记录</button>
+      </div>
       <div class="tabs">
         <div class="tab on" data-tab="drink">按装备分类</div>
         <div class="tab" data-tab="act">按操作分类</div>
@@ -752,7 +832,9 @@ html:not([data-theme="light"]) .comp-icons img{filter:url(#weaponOutline)}
     </section>
 
     <section class="view" id="view-done">
-      <h2>已完成装备 <span class="hint" id="doneCount"></span></h2>
+      <div class="gl-heading"><h2>已完成装备 <span class="hint" id="doneCount"></span></h2>
+        <button class="ghost" data-seed-log aria-haspopup="dialog">种子变更记录</button>
+      </div>
       <div class="bar col">
         <div class="frow">
           <div class="grp" id="doneSlotFilter"><label>部位</label></div>
@@ -776,7 +858,26 @@ html:not([data-theme="light"]) .comp-icons img{filter:url(#weaponOutline)}
     </section>
 
     <section class="view" id="view-gearlib">
-      <h2>装备库 <span class="hint" id="glCount"></span></h2>
+      <div class="gl-heading"><h2>装备库 <span class="hint" id="glCount"></span></h2>
+        <div class="grp">
+          <button class="ghost" data-seed-log aria-haspopup="dialog">种子变更记录</button>
+          <button id="glMissing" class="primary" aria-haspopup="dialog">全装备</button>
+        </div>
+      </div>
+      <dialog id="gearCollection" aria-labelledby="glDialogTitle">
+        <div class="gl-dialog-body">
+          <div class="gl-heading">
+            <h2 id="glDialogTitle">缺少的装备</h2>
+            <form method="dialog"><button class="ghost">关闭</button></form>
+          </div>
+          <div class="gl-summary"><b id="glProgress" role="status"></b>
+            <label><input type="checkbox" id="glTemporary">计入临时祭典T恤</label>
+          </div>
+          <progress id="glBar"></progress>
+          <p class="hint" id="glSummary"></p>
+          <div id="glColumns" translate="no"></div>
+        </div>
+      </dialog>
       <div class="bar col">
         <div class="frow">
           <div class="grp" id="glSlotFilter"><label>部位</label></div>
@@ -822,6 +923,7 @@ html:not([data-theme="light"]) .comp-icons img{filter:url(#weaponOutline)}
         <div class="bar">
           <button id="btnExport">导出全部数据</button>
           <button id="btnImport">导入全部数据</button>
+          <span class="hint">包含装备种子和完整变更记录</span>
           <input type="file" id="importFile" accept=".json,application/json" hidden>
         </div>
       </div>
@@ -911,6 +1013,7 @@ html:not([data-theme="light"]) .comp-icons img{filter:url(#weaponOutline)}
       </div>
       <div class="modalfoot">
         <button class="danger" id="btnDelete">删除装备</button>
+        <button class="ghost" id="btnGearHistory" aria-haspopup="dialog">种子历史</button>
         <span style="flex:1"></span>
         <button class="ghost" id="btnCancelEdit">取消</button>
         <button class="primary" id="btnSave">保存</button>
@@ -937,6 +1040,31 @@ html:not([data-theme="light"]) .comp-icons img{filter:url(#weaponOutline)}
   </div>
 </footer>
 
+<div id="seedNotice" role="status"></div>
+<dialog id="seedHistory" aria-labelledby="seedLogTitle">
+  <div class="gl-dialog-body">
+    <div class="gl-heading">
+      <h2 id="seedLogTitle">种子变更记录</h2>
+      <form method="dialog"><button class="ghost">关闭</button></form>
+    </div>
+    <div class="frow">
+      <div class="seg" id="seedLogScope" hidden>
+        <button type="button" data-scope="current">当前装备</button>
+        <button type="button" data-scope="all">全部装备</button>
+      </div>
+      <input type="search" id="seedLogSearch" placeholder="搜索装备名或种子" aria-label="搜索装备名或种子">
+      <span class="hint" id="seedLogCount"></span>
+    </div>
+    <div id="seedLogScroll">
+      <table class="calc-table">
+        <thead><tr><th>时间</th><th>装备</th><th>操作</th><th>变更前</th><th>变更后</th></tr></thead>
+        <tbody id="seedLogRows"></tbody>
+      </table>
+      <button class="ghost" id="seedLogMore">加载更多</button>
+    </div>
+    <div class="hint">记录保存在本机，随全站备份导出。取消勾选可撤销对应的种子变更。</div>
+  </div>
+</dialog>
 <script src="personal/data.js" onerror="window.__noPersonalData=1"></script>
 <script>
 /* 个人数据缺失时用空表兜底，方便别人克隆后直接跑 */
@@ -1229,9 +1357,10 @@ function renderLib(){
   renderMatchStats($('#libStats'), list, S.libLayout, drinks);
   const grid = $('#libGrid');
   if(!list.length){ grid.innerHTML = '<div class="emptyhint">没有符合条件的装备</div>'; return; }
+  const gearDb = window.GEAR_DATA?.load();
   const cardLib = g => `
     <div class="card card-clickable" data-act="edit" data-k="${g._k}">
-      ${brandBadgeHtml(g)}
+      ${brandBadgeHtml(g,gearDb)}
       <div class="top">
         ${gearImg(g)}
         <div>
@@ -1328,17 +1457,15 @@ function inlineSkillBar(anchor, rows, onPick){
 }
 
 /* 从装备库里查这件装备的品牌（待完成/已完成只存名字和部位） */
-function gearBrandOf(g) {
-  if (!window.GEAR_DATA) return null;
-  var db = window.GEAR_DATA.load();
+function gearBrandOf(g,db) {
   if (!db || !db.gear) return null;
   var slotMap = { '头': 'head', '身': 'clothes', '脚': 'shoes' };
   var slot = slotMap[g.slot] || g.slot;
   var item = db.gear[slot + ':' + g.name];
   return item ? item.brand : null;
 }
-function brandBadgeHtml(g) {
-  var id = gearBrandOf(g);
+function brandBadgeHtml(g,db) {
+  var id = gearBrandOf(g,db);
   if (!id) return '';
   var en = window.I18N && I18N.lang !== 'zh';
   var name = (GAME_DATA.brands && GAME_DATA.brands[id] && GAME_DATA.brands[id].name) || id;
@@ -1686,9 +1813,10 @@ function renderDone(){
   const list = doneFiltered();
   const grid = $('#doneGrid');
   if(!list.length){ grid.innerHTML = '<div class="emptyhint">没有符合条件的已完成装备</div>'; return; }
+  const gearDb = window.GEAR_DATA?.load();
   const cardDone = g => `
     <div class="card card-clickable" data-act="editdone" data-k="${g._k}">
-      ${brandBadgeHtml(g)}
+      ${brandBadgeHtml(g,gearDb)}
       <div class="top">
         ${gearImg(g)}
         <div>
@@ -1697,6 +1825,7 @@ function renderDone(){
         </div>
       </div>
       ${comboHtml(g.main, g.subs)}
+      ${g.steps && g.finishIndex != null ? '<button class="ghost undo-finish">' + T('撤销完成') + '</button>' : ''}
       <div class="cardhint">${T('点击编辑')}</div>
     </div>`;
   grid.innerHTML = S.doneLayout === 'columns'
@@ -1876,7 +2005,7 @@ document.addEventListener('click', e => {
     if(set){ set.has(key) ? set.delete(key) : set.add(key); render(); }
     return;
   }
-  const cir = e.target.closest('.cir');
+  const cir = e.target.closest('#circles .cir');
   if(cir){
     const i = +cir.dataset.ci;
     S.circles[i] = S.circles[i] === 2 ? 1 : S.circles[i] === 1 ? 3 : 2;
@@ -1898,6 +2027,11 @@ document.addEventListener('click', e => {
   if(tab && tab.dataset.layout){ S.todoLayout = tab.dataset.layout; renderTodo(); return; }
   /* 编辑入口：按钮或整卡点击（checkbox / 步骤 / 链接不触发） */
   const actEl = e.target.closest('[data-act]');
+  if(e.target.closest('.undo-finish') && actEl){
+    const done = DONE.find(d => d._k === actEl.dataset.k);
+    if(done) SEED_SYNC.toggle(done,done.finishIndex,false,true);
+    return;
+  }
   if(actEl && !e.target.closest('input,label.step,a,button.ghost')){
     if(actEl.dataset.act === 'edit'){
       const g = GEARS.find(x => x._k === actEl.dataset.k);
@@ -1976,21 +2110,7 @@ document.addEventListener('change', e => {
   if(!cb) return;
   const g = GEARS.find(x => x._k === cb.dataset.k);
   if(!g) return;
-  const s = g.steps[+cb.dataset.si];
-  if(s) s.ok = cb.checked ? 1 : 0;
-  if(allDone(g)){
-    GEARS = GEARS.filter(x => x._k !== g._k);
-    DONE.unshift({
-      id:g.id, name:g.name, slot:g.slot, file:g.file, note:'',
-      main: (g.plan&&g.plan.main) || '', subs:(g.plan&&g.plan.subs)||[],
-      target:g.target || '', drink:g.drink, plan:g.plan,
-      _k: 'done_' + Date.now() + '_' + Math.random().toString(36).slice(2,6)
-    });
-    if(S.view === 'done') render(); else render();
-  } else {
-    render();
-  }
-  saveStore();
+  SEED_SYNC.toggle(g,+cb.dataset.si,cb.checked);
 });
 $('#search').oninput = e => { S.search = e.target.value.trim(); renderLib(); };
 $('#btnClearFilter').onclick = () => { S.libSlots.clear(); S.libSkills.clear(); S.libDrinks.clear(); S.search=''; $('#search').value=''; render(); };
@@ -2048,11 +2168,21 @@ $('#addResults').onclick = e => {
   openEditor('new', g);
 };
 
-function skillSelect(id, cls, pool){
+function skillSelect(id, cls, pool, label){
   const list = (pool || SUB_POOL).map(sid => SK[sid]).filter(Boolean);
-  const opts = ['<option value="">（未选）</option>'].concat(
-    list.map(x => `<option value="${x.id}" ${x.id===id?'selected':''}>${(window.I18N && I18N.skill(x.id)) || x.short}</option>`));
-  return `<select class="${cls||''}">${opts.join('')}</select>`;
+  const icons = label && CSS.supports('appearance','base-select');
+  const option = (value,name) => {
+    const text = esc(name);
+    const content = icons
+      ? `<img src="${assetUrl('skill',(value || 'Unknown')+'.png')}" alt=""><span>${text}</span>`
+      : text;
+    return `<option value="${value}" ${value===id?'selected':''}>${content}</option>`;
+  };
+  const opts = [option('', label ? T('未选择') : '（未选）'),
+    ...list.map(x => option(x.id, window.I18N?.skill(x.id) || x.short))];
+  const button = icons ? '<button type="button"><selectedcontent></selectedcontent></button>' : '';
+  const select = `<select class="${cls||''}">${button}${opts.join('')}</select>`;
+  return label ? `<label>${esc(T(label))}${select}</label>` : select;
 }
 
 function openEditor(mode, g){
@@ -2064,6 +2194,8 @@ function openEditor(mode, g){
   $('#editStage').style.display = '';
   $('#stepBlock').style.display = mode === 'done' ? 'none' : '';
   $('#btnDelete').style.display = mode === 'new' ? 'none' : '';
+  $('#btnGearHistory').style.display = mode === 'new' ? 'none' : '';
+  $('#btnGearHistory').onclick = () => SEED_SYNC.openHistory(g);
   renderEditor();
 }
 
@@ -2115,11 +2247,8 @@ function renderEditor(){
     <div><b>${esc(g.name)}</b><div class="hint">${g.slot||'—'} · ${g.id||''}</div></div>`;
   const p = g.plan || {main:'', subs:[]};
   const subs = [p.subs[0]||'', p.subs[1]||'', p.subs[2]||''];
-  $('#planRow').innerHTML = `
-    <label>主技能</label>${skillSelect(p.main||'', '', mainPool(g.slot))}
-    <label>副1</label>${skillSelect(subs[0], '', SUB_POOL)}
-    <label>副2</label>${skillSelect(subs[1], '', SUB_POOL)}
-    <label>副3</label>${skillSelect(subs[2], '', SUB_POOL)}`;
+  $('#planRow').innerHTML = skillSelect(p.main||'', '', mainPool(g.slot), '主技能') +
+    subs.map((id,i) => skillSelect(id, '', SUB_POOL, '副'+(i+1))).join('');
   $('#noteInput').value = g.target || '';
   if(mode === 'done') return;
   const editing = S.editing.stepEdit;
@@ -2137,8 +2266,9 @@ function renderEditor(){
       <span class="drag" title="拖动排序">☰</span>
       <span>${i+1}</span>${stepBody(s)}
       <span class="hint">${TYPES[s.t]||''}</span>
-      <span class="pen" data-pen="${i}" title="编辑这条">✎</span>
-      <span class="rm" data-rm="${i}" title="删除">✕</span>
+      ${s.seedSync ? '<span class="hint">已同步，取消勾选后可编辑</span>' :
+        `<span class="pen" data-pen="${i}" title="编辑这条">✎</span>
+        <span class="rm" data-rm="${i}" title="删除">✕</span>`}
     </div>`;
   }).join('') || '<div class="hint">还没有步骤，用下面的加号添加</div>';
   $('#btnAddStep').disabled = editing >= 0;
@@ -2346,7 +2476,8 @@ function saveStore(){
     localStorage.setItem(STORE_KEY, JSON.stringify({
       v:1, ver:DATA_VER, savedAt:new Date().toISOString(), gears:GEARS, dones:DONE
     }));
-  }catch(e){ console.warn('保存失败', e); }
+    return true;
+  }catch(e){ console.warn('保存失败', e); return false; }
 }
 function loadStore(){
   try{
@@ -2366,7 +2497,7 @@ function loadStore(){
   return false;
 }
 
-/* 全站数据备份：把本机所有 splat3_* 键整体导出/导入 */
+/* 装备库的 seedHistory 与种子一起保存在 data[GEAR_DATA.KEY]，不受弹窗搜索、分页影响。 */
 function collectAllData(){
   saveStore();               // 先落盘，确保待做/已完成一定在备份里
   const data = {};
@@ -2393,6 +2524,44 @@ $('#btnExport').onclick = () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
 $('#btnImport').onclick = () => $('#importFile').click();
+function restoreBackup(d){
+  const pending = new Map(Object.entries(d.data).filter(([k])=>k.startsWith('splat3_')));
+  if(!pending.size) throw new Error('备份里没有可导入的数据');
+  let historyNote = '';
+  if(pending.has(GEAR_DATA.KEY)){
+    const library = JSON.parse(pending.get(GEAR_DATA.KEY));
+    if(!library?.gear || typeof library.gear !== 'object' || Array.isArray(library.gear) ||
+        (library.seedHistory != null && !Array.isArray(library.seedHistory))){
+      throw new Error('备份中的装备库或种子历史格式有误');
+    }
+    const count = library.seedHistory?.length || 0;
+    historyNote = count ? '备份包含 '+count+' 条种子变更记录。' : '备份中没有种子历史，现有历史会被清空。';
+  }
+  if(Array.isArray(d.gears) && Array.isArray(d.dones)){
+    const cur = JSON.parse(pending.get(STORE_KEY) || '{}');
+    pending.set(STORE_KEY,JSON.stringify({...cur,v:1,ver:DATA_VER,savedAt:new Date().toISOString(),
+      gears:d.gears,dones:d.dones}));
+  }
+  if(!confirm(historyNote+'将覆盖本机现有的 '+pending.size+' 项数据（装备库、待做清单、SeedKey、设置等），继续？')) return false;
+  const changes = Array.from(pending,([key,value])=>({key,value,old:localStorage.getItem(key)}));
+  const growth = c=>c.value.length-(c.old?.length || 0);
+  // 先写缩小的项。空间不足时按相反顺序恢复，不留下进度与种子不匹配的部分存档。
+  changes.sort((a,b)=>growth(a)-growth(b));
+  const written = [];
+  try {
+    for(const c of changes){
+      localStorage.setItem(c.key,c.value);
+      written.push(c);
+    }
+  } catch(err){
+    for(const c of written.reverse()){
+      if(c.old===null) localStorage.removeItem(c.key);
+      else localStorage.setItem(c.key,c.old);
+    }
+    throw err;
+  }
+  return true;
+}
 $('#importFile').onchange = e => {
   const f = e.target.files[0];
   if(!f) return;
@@ -2403,26 +2572,10 @@ $('#importFile').onchange = e => {
       if(!d || typeof d !== 'object' || !d.data || typeof d.data !== 'object'){
         throw new Error('不是本工具导出的备份文件');
       }
-      const keys = Object.keys(d.data).filter(k => k.indexOf('splat3_') === 0);
-      if(!keys.length) throw new Error('备份里没有可导入的数据');
-      if(!confirm('将覆盖本机现有的 ' + keys.length + ' 项数据（装备库、待做清单、SeedKey、设置等），继续？')) {
-        e.target.value = '';
-        return;
+      if(restoreBackup(d)){
+        alert('导入成功，正在刷新…');
+        location.reload();
       }
-      keys.forEach(k => {
-        try { localStorage.setItem(k, d.data[k]); } catch(_) {}
-      });
-      /* 备份里若直接带了清单（新版导出格式），一并恢复 */
-      if(Array.isArray(d.gears) && Array.isArray(d.dones)){
-        try{
-          const cur = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
-          cur.v = 1; cur.ver = DATA_VER; cur.savedAt = new Date().toISOString();
-          cur.gears = d.gears; cur.dones = d.dones;
-          localStorage.setItem(STORE_KEY, JSON.stringify(cur));
-        }catch(_){}
-      }
-      alert('导入成功，正在刷新…');
-      location.reload();
     }catch(err){
       alert('导入失败：' + err.message);
     }
@@ -2475,24 +2628,26 @@ render();
 if(location.hash === '#add') setTimeout(openPicker, 150);
 </script>
 <script src="data/lang_names.js"></script>
-<script src="data/game_data.js?v=4"></script>
+<script src="data/game_data.js?v=5"></script>
 <script src="data/analyzer-data.js?v=1"></script>
 <script src="data/analyzer.js?v=2"></script>
 <script src="personal/baked-gear.js" onerror="window.__noBakedGear=1"></script>
 <script src="personal/baked-seed-db.js" onerror="window.__noBakedSeed=1"></script>
-<script src="data/gear-data.js?v=4"></script>
+<script src="data/gear-data.js?v=5"></script>
 <script>try{window.GEAR_DATA&&GEAR_DATA.ensureBaked();}catch(e){}</script>
 <script src="personal/seedkey.js" onerror="window.__noSeedKey=1"></script>
 <script src="data/seedkey.js"></script>
 <script src="data/skill-picker.js?v=1"></script>
 <script src="data/summary-custom.js?v=1"></script>
 <script src="data/summary.js?v=1"></script>
-<script src="data/calc.js?v=14"></script>
+<script src="data/calc.js?v=24"></script>
+<script src="data/seed-sync.js?v=4"></script>
 <script src="data/composition.js?v=2"></script>
-<script src="data/settings.js?v=4"></script>
-<script src="data/gearlib.js?v=6"></script>
-<script src="data/seed-extra.js?v=11"></script>
-<script src="data/i18n.js?v=6"></script>
+<script src="data/settings.js?v=5"></script>
+<script src="data/collection.js?v=1"></script>
+<script src="data/gearlib.js?v=8"></script>
+<script src="data/seed-extra.js?v=13"></script>
+<script src="data/i18n.js?v=9"></script>
 <script>
 (function(){
   if (!window.I18N) return;

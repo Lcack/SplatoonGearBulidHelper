@@ -63,6 +63,7 @@
     if (!grid) return;
     var db = D.load();
     var c = D.counts(db);
+    GEAR_COLLECTION.updateButton(db);
     var cnt = $('#glCount');
     if (cnt) {
       var en = window.I18N && I18N.lang !== 'zh';
@@ -164,6 +165,7 @@
         '<div style="padding:0 16px 16px;display:flex;gap:8px">' +
           '<button class="primary" id="gdSave">保存</button>' +
           '<button class="ghost" id="gdCancel">取消</button>' +
+          '<button class="ghost" style="margin-left:auto" id="gdHistory" aria-haspopup="dialog">种子历史</button>' +
         '</div>' +
       '</div>';
     document.body.appendChild(overlay);
@@ -193,6 +195,7 @@
       if (on) calcSeed();
     });
     document.getElementById('gdCalc').addEventListener('click', calcSeed);
+    document.getElementById('gdHistory').onclick = function () { SEED_SYNC.openHistory(key); };
     document.getElementById('gdClose').addEventListener('click', function () { overlay.remove(); });
     document.getElementById('gdCancel').addEventListener('click', function () { overlay.remove(); });
     overlay.addEventListener('click', function (e) { if (e.target === overlay) overlay.remove(); });
@@ -201,7 +204,7 @@
       var g2 = db2.gear[key];
       if (!g2) return;
       g2.seed = parseSeed(document.getElementById('gdSeed').value);
-      D.save(db2);
+      SEED_SYNC.saveExternal(db2, 'manual');
       overlay.remove();
       render();
       if (window.GEAR_DATA) { /* 保持其他模块数据同步 */ }

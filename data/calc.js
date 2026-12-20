@@ -114,6 +114,26 @@
     x ^= (x << 5) >>> 0; x >>>= 0;
     return x >>> 0;
   }
+  // 按相反次序撤销三次移位异或，每次将已恢复的位数翻倍。
+  function previousSeed(x) {
+    for (let i=5; i<32; i*=2) x ^= x << i;
+    x ^= x >>> 17;
+    for (let i=13; i<32; i*=2) x ^= x << i;
+    return x >>> 0;
+  }
+
+  // 按原始种子步数定位窗口。饮料抽取可能跨过两个节点。
+  function seedWindow(st) {
+    const move = st.reverse ? previousSeed : advance;
+    let s = st.seed >>> 0;
+    for (let i=0; i<st.start; i++) s = move(s);
+    const seeds = [s];
+    for (let i=0; i<st.slots; i++) seeds.push(move(seeds[i]));
+    return seeds;
+  }
+  function seedPosition(position) {
+    return position > 0 ? '+' + position : String(position);
+  }
   function weightOf(brand, skill) {
     if (!brand) return G.weights.normal;
     if (brand.usual === skill) return G.weights.usual;
@@ -154,19 +174,21 @@
     var brand = G.brands[brandId];
     var s1 = advance(seed);
     if (!drink) {
-      return { seed: s1, skill: pickSkillByRoll(s1, brand, null), viaDrink: false };
+      return { seed: s1, skill: pickSkillByRoll(s1, brand, null), viaDrink: false, steps: 1 };
     }
     if (s1 % 100 <= 29) {
-      return { seed: s1, skill: drink, viaDrink: true };
+      return { seed: s1, skill: drink, viaDrink: true, steps: 1 };
     }
     var s2 = advance(s1);
-    return { seed: s2, skill: pickSkillByRoll(s2, brand, drink), viaDrink: false };
+    return { seed: s2, skill: pickSkillByRoll(s2, brand, drink), viaDrink: false, steps: 2 };
   }
   function rollSequence(seed, brandId, drink, n) {
-    var out = [], s = seed;
+    var out = [], s = seed, offset = 0;
     for (var i = 0; i < n; i++) {
       var r = nextRoll(s, brandId, drink);
-      out.push({ index: i + 1, seed: r.seed, skill: r.skill, viaDrink: r.viaDrink });
+      // 抽取序号和原始种子位置分别记录，饮料未命中会跨过一个位置。
+      offset += r.steps;
+      out.push({ index: i + 1, offset: offset, seed: r.seed, skill: r.skill, viaDrink: r.viaDrink });
       s = r.seed;
     }
     return out;
@@ -1011,7 +1033,7 @@
     var g = r.gear;
     var old = $('#addTodoOverlay');
     if (old) old.remove();
-    var subs = r.targetSubs && r.targetSubs.length ? r.targetSubs : (g.subs || []);
+    var subs = r.targetSubs || (g.subs || []);
     var plan = { main: g.main || '', subs: [subs[0] || '', subs[1] || '', subs[2] || ''] };
     var stepList = [];
     if (r.advance > 0) stepList.push({ t: 'seed', x: r.advance });
@@ -1021,7 +1043,7 @@
           stepList.push({ t: st.t, g: st.skill, r: st.replace || '', d: st.drink || r.drink || '' });
         } else {
           /* 'draw' = 这一发实际抽到的技能，喝没喝由 st.drink 决定 */
-          var used = st.drink || r.drink || '';
+          var used = st.drink === undefined ? r.drink : st.drink;
           stepList.push({
             t: used ? 'drink' : 'no_drink',
             d: used || undefined,
@@ -1202,6 +1224,7 @@
       });
       var item = {
         id: idx ? idx.id : '',
+        gearId: g.gearId,
         name: g.name,
         slot: slotCn2,
         file: idx ? idx.file : '',
@@ -1233,14 +1256,14 @@
       if (db && db.gear && Object.keys(db.gear).length) {
         out = Object.keys(db.gear).map(function (k) {
           var g = db.gear[k];
-          return { key: k, label: g.name, slot: g.slot, brand: g.brand, seed: g.seed, imported: true };
+          return { key: k, label: g.name, slot: g.slot, brand: g.brand, imported: true };
         });
       }
     }
     if (!out) {
       out = Object.keys(G.gear).map(function (k) {
         var g = G.gear[k];
-        return { key: k, label: g.name, slot: g.slot, brand: g.brand, seed: null, imported: false };
+        return { key: k, label: g.name, slot: g.slot, brand: g.brand, imported: false };
       });
     }
     out.sort(function (a, b) { return String(a.label).localeCompare(String(b.label), 'zh'); });
@@ -1292,6 +1315,7 @@
         seed: $('#csSeed') ? $('#csSeed').value : '',
         start: $('#csStart') ? $('#csStart').value : '0',
         slots: $('#csSlots') ? $('#csSlots').value : '10',
+        reverse: seedReverse,
         tab: seedTab || 'list'
       };
       localStorage.setItem(SEED_UI_KEY, JSON.stringify(ui));
@@ -1304,17 +1328,34 @@
     } catch (e) { return null; }
   }
 
-  function renderCsGearImg(c) {
+  function seedsChanged(db, keys) {
+    // 切回种子预测时，不再恢复变更前的起点和筛选路线。
+    for (const state of Object.values(filters)) {
+      state.lastHtml = '';
+      state.lastShown = [];
+    }
+    const ui = loadSeedUi();
+    if (ui && keys.has(ui.gearKey)) {
+      const seed = db.gear[ui.gearKey].seed;
+      ui.seed = seed == null ? '' : '0x' + seed.toString(16).toUpperCase();
+      ui.start = '0';
+      localStorage.setItem(SEED_UI_KEY, JSON.stringify(ui));
+    }
+  }
+
+  // 搜索列表只缓存装备信息。每次选中都重新读库，只有恢复页面时才保留试算输入。
+  function selectSeedGear(c, preview) {
     var el = $('#csGearImg');
     if (!el) return;
+    $('#csHint').textContent = '';
+    $('#csGear').value = c ? c.key : '';
+    $('#csGearSearch').value = c ? gearDisplayName(c.label) : '';
+    const g = c && window.GEAR_DATA?.load().gear[c.key];
+    $('#csSeed').value = preview ?? (g?.seed != null ? '0x' + g.seed.toString(16).toUpperCase() : '');
+    renderCsGearSkills(g);
     if (!c) {
       el.innerHTML = '<span class="cs-gearimg-ph">?</span>';
       return;
-    }
-    var g = null;
-    if (window.GEAR_DATA) {
-      var db = window.GEAR_DATA.load();
-      g = db.gear[c.key];
     }
     var file = null;
     if (g && typeof GEAR_INDEX !== 'undefined') {
@@ -1329,7 +1370,6 @@
       ? '<img src="' + img(file) + '" alt="">'
       : '<span class="cs-gearimg-ph">?</span>';
 
-    renderCsGearSkills(g);
   }
 
   /* 装备当前技能构成：一个大圆 + 三个小圆，只做展示 */
@@ -1389,6 +1429,16 @@
 
   var seedTab = 'list';
   var seedMode = 'predict';
+  var seedReverse = false;
+
+  function setSeedDirection(reverse) {
+    seedReverse = reverse;
+    $$('#csDirection button').forEach(b=>{
+      const on = (b.dataset.direction==='reverse') === reverse;
+      b.classList.toggle('on',on);
+      b.setAttribute('aria-pressed',String(on));
+    });
+  }
 
   function refreshSeedView() {
     var out = $('#csOut');
@@ -1407,6 +1457,7 @@
     /* 起始槽位 / 技能槽数量只对「显示所有结果」和「时间线」有意义 */
     var sw = $('#csStartWrap'), sl = $('#csSlotsWrap');
     var hide = (t === 'plan');
+    $('#csDirection').style.display = hide ? 'none' : '';
     if (sw) sw.style.display = hide ? 'none' : '';
     if (sl) sl.style.display = hide ? 'none' : '';
     var goBtn = $('#csGo');
@@ -1466,7 +1517,8 @@
   }
 
   /* 在允许的饮料券集合里逐槽搜索路线（每步可以换不同的券） */
-  function searchRoute(seed, brandId, target, allowChunks, maxScan, drinkPool, fixedOrder, baseSubs, shared) {
+  const DIFFERENT = '*'; // 无序搜索中的一类目标，结果和存档只使用真实技能 ID。
+  function searchRoute(seed, brandId, target, allowChunks, maxScan, drinkPool, fixedOrder, baseSubs, shared, reference) {
     /* 空位（问号）不参与计算 */
     target = (target || []).filter(function (x) { return x && x !== 'Unknown'; });
     if (!target.length) return null;
@@ -1547,13 +1599,9 @@
         if (fixedOrder) {
           isHit = (drawn === target[i]);
         } else {
-          /* 还需要这个技能（数量没凑够）才算命中 */
-          isHit = !!(drawn && needCount[drawn] && ((matched[drawn] || 0) < needCount[drawn]));
-          if (isHit) {
-            nextMatched = {};
-            for (var mk in matched) nextMatched[mk] = matched[mk];
-            nextMatched[drawn] = (nextMatched[drawn] || 0) + 1;
-          }
+          const group = reference && drawn !== reference ? DIFFERENT : drawn;
+          isHit = !!drawn && (matched[group] || 0) < (needCount[group] || 0);
+          if (isHit) nextMatched = {...matched, [group]: (matched[group] || 0) + 1};
         }
 
         if (!isHit && (!allowChunks || lower + pen > limit || (!hits && i + 1 === need))) continue;
@@ -1568,11 +1616,15 @@
           // 无序时，先用碎片补哪一项会影响后续能否自然命中。每种缺少的技能都要试。
           const choices = fixedOrder ? [target[i]] : Object.keys(needCount).filter(
             id => (matched[id] || 0) < needCount[id]);
-          for (const needSkill of choices) {
+          for (const group of choices) {
+            // × 可用任一非参照技能。优先用未出现过的技能，避免重复技能的碎片加价。
+            const needSkill = group === DIFFERENT
+              ? G.wheel.find(id=>id!==reference && !baseCount[id] && !steps.some(st=>st.skill===id))
+              : group;
             const used = steps.filter(st => st.t !== 'draw' && st.skill === needSkill).length;
             const nextCost = nc + pen * ((baseCount[needSkill] || 0) + used + 1);
             if (nextCost + need - i - 1 > limit) continue;
-            const after = fixedOrder ? matched : {...matched, [needSkill]: (matched[needSkill] || 0) + 1};
+            const after = fixedOrder ? matched : {...matched, [group]: (matched[group] || 0) + 1};
             steps.push({ t: 'chunk_replace', skill: needSkill, replace: drawn });
             dfs(i + 1, r.seed, adv, nextCost, nd, chunks + 1, hits, after, nextTicket);
             steps.pop();
@@ -1594,27 +1646,57 @@
 
   /* ================= 最优装备筛选 ================= */
   function newFilterState(quick) {
-    return { quick: quick, size: 3, skills: new Set(G.wheel), count: 10,
+    return { quick: quick, circles: [2,1,1,1], skills: new Set(G.wheel), count: 10,
       main: null, subs: [null, null, null], drinks: G.wheel.slice(),
       allowChunks: !quick, excludeDone: !quick, excludeTodo: !quick, fixedOrder: false, slots: [] };
   }
   var filters = { target: newFilterState(false), quick: newFilterState(true) };
   var filterState = filters.target;
 
-  // 每件装备仅保留最优的一条路线。不同技能代价相同也要比较推进和用券情况。
+  function quickTargets(skills, circles) {
+    const marked = circles.slice(1).filter(v=>v!==2);
+    return skills.map(reference=>({
+      reference, target:marked.map(v=>v===1?reference:DIFFERENT)
+    }));
+  }
+
+  function resultingSkills(steps) {
+    const result=[];
+    for(const step of steps){
+      if(step.t==='chunk_replace')result[result.length-1]=step.skill;
+      else result.push(step.skill);
+    }
+    return result;
+  }
+
+  // 每件装备只保留一条最优路线。× 按与参照技能不同的次数匹配，无需枚举所有实际技能组合。
   function fastestRoute(g, targets) {
-    var shared = { rolls: new Map(), best: null };
-    for (var target of targets) {
-      var route = searchRoute(g.seed, g.brand, target, filterState.allowChunks, 30,
-        filterState.drinks, filterState.quick || filterState.fixedOrder, g.subs, shared);
-      if (route) {
-        shared.best = route;
-        route.gear = g;
-        route.targetSubs = target.slice();
-        if (route.cost === target.length && !route.drinks && !route.chunks) break;
+    const shared = { rolls: new Map(), best: null };
+    for (const {reference,target} of targets) {
+      if(reference){
+        const main=filterState.circles[0];
+        if(main!==2 && (!g.main || g.main==='Unknown' || (main===1)!==(g.main===reference)))continue;
+        if(!target.length)return {gear:g,reference,advance:0,mainOnly:true,targetSubs:[]};
       }
+      const route = searchRoute(g.seed, g.brand, target, filterState.allowChunks, 30,
+        filterState.drinks, !reference && filterState.fixedOrder, g.subs, shared, reference);
+      if (!route) continue;
+      shared.best = route;
+      route.gear = g;
+      route.reference = reference;
+      route.targetSubs = reference ? resultingSkills(route.steps) : target.slice();
+      if (route.cost === target.length && !route.drinks && !route.chunks) break;
     }
     return shared.best;
+  }
+
+  function circleLabel(i,v){
+    const position = i ? lang('小技能','Sub ')+i : lang('主技能','Main');
+    return position+' · '+['',lang('相同','Same'),lang('任意','Any'),lang('不同','Different')][v];
+  }
+  function patternButton(v,i){
+    return '<button type="button" class="cir '+(i?'small':'big')+' s'+v+'" data-pattern="'+i+
+      '" aria-label="'+circleLabel(i,v)+'">'+['','✓','?','✕'][v]+'</button>';
   }
 
   /* 目标技能圆圈的选择窗：
@@ -1677,26 +1759,13 @@
         var r = filterState.lastShown && filterState.lastShown[+b.dataset.use2];
         if (!r) return;
         switchSeedMode('predict');
-        var sel = $('#csGear');
-        if (sel) {
-          for (var i = 0; i < sel.options.length; i++) {
-            if (sel.options[i].value === r.gear.slot + ':' + r.gear.name) { sel.value = sel.options[i].value; break; }
-          }
-          var c2 = gearChoices().filter(function (x) { return x.key === sel.value; })[0];
-          if (c2) {
-            if ($('#csGearSearch')) {
-              $('#csGearSearch').value = (window.I18N && I18N.lang !== 'zh') ? I18N.nGear(c2.label) : c2.label;
-            }
-            renderCsGearImg(c2);
-          }
-        }
-        var inp = $('#csSeed');
-        if (inp) inp.value = '0x' + r.gear.seed.toString(16).toUpperCase();
+        selectSeedGear({key:r.gear.slot + ':' + r.gear.name, label:r.gear.name});
         var st = $('#csStart');
         if (st) st.value = r.advance || 0;
         var used = {};
         (r.steps || []).forEach(function (st2) { if (st2.t === 'draw' && st2.drink) used[st2.drink] = 1; });
         setSeedDrinks(Object.keys(used));
+        setSeedDirection(false);
         saveSeedUi();
         switchSeedTab('list');
       });
@@ -1723,16 +1792,15 @@
     var quick = filterState.quick;
     var en = window.I18N && I18N.lang !== 'zh';
     el.innerHTML =
-      '<div class="tabs" id="flModes">' +
-      '<button class="tab' + (quick ? '' : ' on') + '" data-filter-mode="target">指定技能组合</button>' +
-      '<button class="tab' + (quick ? ' on' : '') + '" data-filter-mode="quick">最快 0.3 / 0.2</button></div>' +
+      '<div class="seg" id="flModes" role="group" aria-label="' + lang('筛选方式','Filter mode') + '">' +
+      '<button type="button" class="' + (quick ? '' : 'on') + '" aria-pressed="' + !quick + '" data-filter-mode="target">指定技能组合</button>' +
+      '<button type="button" class="' + (quick ? 'on' : '') + '" aria-pressed="' + quick + '" data-filter-mode="quick">最快技能组合</button></div>' +
       '<div class="bar col">' +
       (quick ?
-        '<div class="frow"><label>目标组合</label><div class="seg">' +
-        [3, 2].map(function (size) {
-          return '<button data-flsize="' + size + '" class="' + (size === filterState.size ? 'on' : '') +
-            '">0.' + size + (en ? ' · ' + size + ' identical subs' : ' · ' + size + ' 个相同小技能') + '</button>';
-        }).join('') + '</div></div>'
+        '<div class="frow"><label>目标组合</label><div class="circles" id="flPattern">'+
+        filterState.circles.map(patternButton).join('')+'</div><span class="hint">'+
+        lang('✓ 与参照技能相同　✕ 与它不同　? 任意。大圆是主技能，小圆不分先后。',
+          '✓ Same as reference　✕ Different　? Any. Main first, subs in any order.')+'</span></div>'
       : '<div class="frow"><label>目标技能</label>' +
       '<div class="filt-circles">' +
       filterCircleHtml('main', true, filterState.main) +
@@ -1771,8 +1839,8 @@
       '<button class="primary" id="flGo">筛选</button>' +
       '<button class="ghost" id="flReset">重置条件</button></div>' +
       (quick ? '<div class="hint">' + (en
-          ? 'Any main. Best route per seeded gear within 30 advances. Cost = advances + rolls + chunk penalty.'
-          : '主技能不限。每件有种子的装备只显示 30 次推进内代价最低的路线。代价 = 推进次数 + 抽取次数 + 碎片惩罚。') + '</div>' : '') +
+          ? 'Each selected skill is tried as a reference. Only marked subs count. Best route within 30 advances. Cost = advances + rolls + chunk penalty.'
+          : '依次以选中的小技能为参照，问号不占制作步骤。每件装备只显示 30 次推进内代价最低的路线。代价 = 推进次数 + 抽取次数 + 碎片惩罚。') + '</div>' : '') +
       '</div><div id="flOut"></div>';
 
     $$('#flModes button').forEach(function (button) {
@@ -1800,11 +1868,15 @@
         if(set.has(id))set.delete(id); else set.add(id);
         refreshSkills();
       });
-      $$('[data-flsize]').forEach(function (button) {
-        button.onclick = function () {
-          filterState.size = +button.dataset.flsize;
+      $$('#flPattern button').forEach((button,i)=>{
+        button.onclick=()=>{
+          const v=filterState.circles[i];
+          const next=v===2?1:v===1?3:2;
+          filterState.circles[i]=next;
+          button.classList.replace('s'+v,'s'+next);
+          button.textContent=['','✓','?','✕'][next];
+          button.setAttribute('aria-label',circleLabel(i,next));
           clearResults();
-          renderFilter();
         };
       });
     }
@@ -1932,6 +2004,14 @@
     return DONE.some(function (d) { return d.name === g.name && d.slot === cn; });
   }
 
+  function subSlotBadge(g) {
+    // 旧存档直接按装备原有槽数计算，问号和空位也各占一个槽。
+    const count = g.subSlots ?? g.subs?.length;
+    if (!Number.isInteger(count) || count < 0 || count >= 3) return '';
+    const label = english() ? 'Only ' + count + (count === 1 ? ' sub slot' : ' sub slots') : '仅' + count + '个小技能槽';
+    return '<span class="calc-rate fl-slots">' + label + '</span>';
+  }
+
   function runFilter() {
     var db = window.GEAR_DATA ? window.GEAR_DATA.load() : null;
     var all = db ? window.GEAR_DATA.list(db).filter(function (g) { return g.seed != null && g.brand; }) : [];
@@ -1977,12 +2057,12 @@
         $('#flOut').textContent = lang('请至少选择一种小技能。','Select at least one sub ability.');
         return;
       }
-      var targets = quick ? skills.map(function (id) { return Array(filterState.size).fill(id); }) : [subs];
+      var targets = quick ? quickTargets(skills,filterState.circles) : [{target:subs}];
       candidates.forEach(function (g) {
         var rec = fastestRoute(g, targets);
         if (rec) best.push(rec);
       });
-      best.sort(compareRoutes);
+      if(best.length && !best[0].mainOnly) best.sort(compareRoutes);
     } else {
       best = candidates.map(function (g) { return { gear: g, advance: 0, mainOnly: true }; });
     }
@@ -2008,7 +2088,10 @@
         ((window.I18N && I18N.lang !== 'zh')
           ? (totalMatched + ' candidates · ' + best.length + ' matches · top ' + shown.length + ' (click a name for steps)')
           : ('候选装备 ' + totalMatched + ' 件，符合要求 ' + best.length + ' 件，显示前 ' + shown.length + ' 件（点击装备名展开步骤）')) + '</div>' +
-      '<table class="calc-table fl-table"><thead><tr><th>装备</th><th>目标技能</th><th>代价</th><th>品牌</th><th>当前种子</th><th>需更新</th><th>饮料券</th><th>碎片</th><th>操作</th></tr></thead><tbody>' +
+      '<table class="calc-table fl-table"><colgroup>' +
+      '<col><col><col class="fl-count-col"><col class="fl-brand-col"><col>' +
+      '<col class="fl-advance-col"><col class="fl-ticket-col"><col class="fl-count-col"><col>' +
+      '</colgroup><thead><tr><th>装备</th><th>目标技能</th><th>代价</th><th>品牌</th><th>当前种子</th><th>需更新</th><th>饮料券</th><th>碎片</th><th>操作</th></tr></thead><tbody>' +
       shown.map(function (r, i) {
         var lines = [];
         if (!r.mainOnly) {
@@ -2041,12 +2124,16 @@
             ? '1. Main ability matched, no sub abilities planned'
             : '1. 主技能匹配，暂无小技能规划');
         }
+        if(r.reference && filterState.circles.some(v=>v!==2)){
+          lines.unshift(lang('参照技能','Reference')+' · '+skillIcon(r.reference,18)+esc(skillFullName(r.reference)));
+        }
         var rows = lines.map(function (t) { return '<div class="calc-note">' + t + '</div>'; }).join('');
         return '<tr class="fl-row" data-fi="' + i + '">' +
-          '<td><div class="fl-name">' + gearImg(r.gear) + '<span>' + esc(gearDisplayName(r.gear.name)) + '</span>' +
+          '<td><div class="fl-name">' + gearImg(r.gear) + '<span class="fl-item-name">' + esc(gearDisplayName(r.gear.name)) + '</span>' +
           '<span class="calc-ap">' + esc(slotCn(r.gear.slot)) + '</span>' +
+          '<span class="fl-badges">' + subSlotBadge(r.gear) +
           (isDoneGear(r.gear) ? '<span class="calc-rate">已完成装备</span>' : '') +
-          (isTodoGear(r.gear) ? ' <span class="calc-rate">待完成装备</span>' : '') + '</div></td>' +
+          (isTodoGear(r.gear) ? '<span class="calc-rate">待完成装备</span>' : '') + '</span></div></td>' +
           '<td>' + comboHtml(r.gear.main, r.targetSubs) + '</td>' +
           '<td class="num fl-cost">' + (r.mainOnly ? '—' : r.cost) + '</td>' +
           '<td><span class="fl-brand">' +
@@ -2109,7 +2196,8 @@
       '</div>' +
       '<div class="frow"><div class="grp grow"><label>饮料券</label><div class="drinkrow" id="csDrinks"></div></div></div>' +
       '<div class="frow" id="csOptions">' +
-      '<div class="grp" id="csStartWrap"><label>起始槽位</label><input type="number" id="csStart" value="0" min="0" max="12" style="width:70px"></div>' +
+      '<div class="seg" id="csDirection"><button data-direction="forward">正向</button><button data-direction="reverse">反向</button></div>' +
+      '<div class="grp" id="csStartWrap"><label>起始槽位</label><input type="number" id="csStart" value="0" min="0" max="10000" style="width:80px"></div>' +
       '<div class="grp" id="csSlotsWrap"><label>技能槽数量</label><input type="number" id="csSlots" value="10" min="1" max="20" style="width:70px"></div>' +
       '<button class="primary" id="csGo">刷新</button>' +
       '<span class="hint" id="csHint"></span>' +
@@ -2118,6 +2206,8 @@
       '<div class="tab' + (seedTab === 'list' ? ' on' : '') + '" data-stab="list">显示所有结果</div>' +
       '<div class="tab' + (seedTab === 'timeline' ? ' on' : '') + '" data-stab="timeline">时间线</div>' +
       '<div class="tab' + (seedTab === 'plan' ? ' on' : '') + '" data-stab="plan">获取特定技能</div>' +
+      '<button type="button" class="ghost" id="csSeedHistory" aria-haspopup="dialog" aria-controls="seedHistory">'+
+        lang('装备种子历史','Gear seed history')+'</button>' +
       '</div>' +
       '</div>' +
       '<div id="csOut" class="calc-out"></div>' +
@@ -2133,6 +2223,7 @@
       var gb = $('#csGo');
       if (gb) gb.style.display = hide ? 'none' : '';
     })();
+    $('#csSeedHistory').onclick = () => SEED_SYNC.openHistory($('#csGear').value);
     $('#csGo').addEventListener('click', function () { refreshSeedView(); });
     $('#csSeed').addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { saveSeedUi(); refreshSeedView(); }
@@ -2141,17 +2232,22 @@
       saveSeedUi();
       if (seedTab === 'plan') refreshSeedView();
     });
-    var _st = $('#csStart'); if (_st) _st.addEventListener('change', saveSeedUi);
-    var _sl = $('#csSlots'); if (_sl) _sl.addEventListener('change', saveSeedUi);
+    $$('#csDirection button').forEach(b=>b.onclick=()=>{
+      setSeedDirection(b.dataset.direction==='reverse');
+      saveSeedUi();
+      refreshSeedView();
+    });
+    for (const input of [$('#csStart'),$('#csSlots')]) input.onchange = ()=>{
+      input.value = Math.max(+input.min,Math.min(+input.max,Math.floor(+input.value)));
+      saveSeedUi();
+      refreshSeedView();
+    };
     $('#csGear').addEventListener('change', function () {
-      var c = choices.filter(function (x) { return x.key === $('#csGear').value; })[0];
-      $('#csSeed').value = c && c.seed != null ? '0x' + c.seed.toString(16).toUpperCase() : '';
-      renderCsGearImg(c);
+      selectSeedGear(choices.find(c=>c.key===this.value));
       saveSeedUi();
       refreshSeedView();
     });
     renderDrinkChips();
-    renderCsGearImg(null);
     if ($('#csGearSearch')) $('#csGearSearch').placeholder = '请输入装备名';
     (function initGearSearch() {
       var inp = $('#csGearSearch'), list = $('#csGearList'), sel = $('#csGear');
@@ -2182,13 +2278,9 @@
       }
       fill('', false);
       function pick(c) {
-        sel.value = c.key;
-        inp.value = (window.I18N && I18N.lang !== 'zh') ? I18N.nGear(c.label) : c.label;
-        $('#csSeed').value = c.seed != null ? '0x' + c.seed.toString(16).toUpperCase() : '';
-        renderCsGearImg(c);
-        saveSeedUi();
         close();
-        refreshSeedView();
+        sel.value = c.key;
+        sel.dispatchEvent(new Event('change'));
       }
       inp.addEventListener('input', function () { fill(inp.value.trim(), true); });
       inp.addEventListener('focus', function () { fill('', true); });
@@ -2203,15 +2295,9 @@
     })();
     // 装备和种子一起恢复，避免拿列表第一件的种子预测另一件装备。
     var ui = loadSeedUi();
+    setSeedDirection(!!ui?.reverse);
     var selected = ui && choices.find(function (c) { return c.key === ui.gearKey; });
-    var initial = selected || choices[0];
-    if (initial) {
-      $('#csGear').value = initial.key;
-      $('#csGearSearch').value = gearDisplayName(initial.label);
-      renderCsGearImg(initial);
-      $('#csSeed').value = selected && ui.seed != null ? ui.seed
-        : initial.seed != null ? '0x' + initial.seed.toString(16).toUpperCase() : '';
-    }
+    selectSeedGear(selected || choices[0], selected ? ui.seed : undefined);
     if (selected) {
       $('#csStart').value = ui.start || 0;
       $('#csSlots').value = ui.slots || 10;
@@ -2254,8 +2340,9 @@
       gearLabel: choice ? choice.label : '',
       drink: activeSeedDrinks()[0] || null,
       drinks: activeSeedDrinks().slice(),
-      start: Math.max(0, +($('#csStart').value) || 0),
-      slots: Math.max(1, Math.min(20, +($('#csSlots').value) || 10))
+      reverse: seedReverse,
+      start: Math.max(0, Math.min(10000, Math.floor(+$('#csStart').value)||0)),
+      slots: Math.max(1, Math.min(20, Math.floor(+$('#csSlots').value)||10))
     };
   }
 
@@ -2281,25 +2368,35 @@
     if (!drinks.length) drinks = [null];
     var multi = drinks.length > 1;
 
-    var rows = [];
+    const seeds = seedWindow(st);
+    const start = st.reverse ? -st.start : st.start;
+    const rows = [{position:start, seed:seeds[0], anchor:true}];
     drinks.forEach(function (d) {
-      /* 起始槽位 N 表示先不喝推进 N 步，之后才开始连续操作 */
-      var bse = st.seed >>> 0;
-      for (var kz = 0; kz < (st.start || 0); kz++) bse = advance(bse);
-      var seq = rollSequence(bse, st.brandId, d, st.slots);
-      seq.forEach(function (r) { rows.push({ drink: d, r: r }); });
+      if (st.reverse) {
+        // 不能由当前种子唯一还原饮料路径。每个候选起点独立向前试抽一次。
+        for (let i=1; i<seeds.length; i++) {
+          rows.push({drink:d, seed:seeds[i], position:start-i, r:nextRoll(seeds[i],st.brandId,d)});
+        }
+        return;
+      }
+      var seq = rollSequence(seeds[0], st.brandId, d, st.slots);
+      seq.forEach(function (r) { rows.push({drink:d, seed:r.seed, position:start+r.offset, r:r}); });
     });
 
+    const action = st.reverse ? lang('回退装备种子','Roll back gear seed') : lang('保存装备种子','Save gear seed');
     var body = rows.map(function (x) {
-      var seedHex = '0x' + x.r.seed.toString(16);
-      return '<tr>' +
-        (multi ? '<td>' + (x.drink ? skillIcon(x.drink, 18) + ' ' + esc(skillName(x.drink)) : '无') + '</td>' : '') +
-        '<td class="num">' + (x.r.index - 1) + '</td>' +
-        '<td>' + skillIcon(x.r.skill, 24) + ' ' + esc(skillFullName(x.r.skill)) +
-        (x.r.viaDrink ? ' <span class="calc-rate">饮料命中</span>' : '') + '</td>' +
-        '<td class="num mono">' + seedHex + '</td>' +
-        '<td><button class="ghost" data-useseed="' + seedHex + '">更新种子</button> ' +
-        '<button class="ghost" data-saveseed="' + seedHex + '">保存装备</button></td></tr>';
+      const saveHex = '0x' + x.seed.toString(16);
+      const ability = x.anchor
+        ? (x.position === 0 ? lang('当前种子','Current seed') : lang('起始种子','Starting seed'))
+        : skillIcon(x.r.skill, 24) + ' ' + esc(skillFullName(x.r.skill)) +
+          (x.r.viaDrink ? ' <span class="calc-rate">饮料命中</span>' : '');
+      return '<tr data-position="'+x.position+'"'+(x.anchor?' class="seed-anchor"':'')+'>' +
+        (multi ? '<td>' + (x.drink ? skillIcon(x.drink, 18) + ' ' + esc(skillName(x.drink)) : '—') + '</td>' : '') +
+        '<td class="num">' + seedPosition(x.position) + '</td>' +
+        '<td>' + ability + '</td>' +
+        '<td class="num mono">' + saveHex + '</td>' +
+        '<td>' + (x.position === 0 ? '—' : '<button class="ghost" data-saveseed="' + saveHex +
+          '" title="'+action+' · '+saveHex+'">' + action+'</button>') + '</td></tr>';
     }).join('');
 
     $('#csOut').innerHTML =
@@ -2310,32 +2407,37 @@
       esc(skillName(brand && brand.unusual)) + '（1）· ' +
       (window.I18N && I18N.lang !== 'zh' ? ('Drink Ticket: ' + (activeSeedDrinks().length || 'None'))
         : ('饮料券 ' + (activeSeedDrinks().length ? activeSeedDrinks().length + ' 张' : '无'))) + '</div>' +
-      '<table class="calc-table"><thead><tr>' +
+      '<div class="seed-results"><table class="calc-table"><colgroup>' +
+      (multi ? '<col style="width:16%">' : '') +
+      '<col style="width:12%"><col><col style="width:19%"><col style="width:21%"></colgroup><thead><tr>' +
       (multi ? '<th>饮料券</th>' : '') +
-      '<th>技能槽</th><th>装备能力</th><th>新种子</th><th>操作</th></tr></thead><tbody>' +
-      (body || '<tr><td colspan="5" class="hint">没有结果</td></tr>') + '</tbody></table>' +
-      '<div class="calc-note">' + T('每 roll 一次：seed = xorshift32(seed)；有饮料时先判 seed % 100 ≤ 29，命中直接给目标技能，否则按品牌权重抽取。') +
+      '<th>技能槽</th><th>装备能力</th><th>'+(st.reverse ? lang('反推种子','Prior seed') : '新种子')+
+      '</th><th>操作</th></tr></thead><tbody>' +
+      (body || '<tr><td colspan="'+(multi?5:4)+'" class="hint">没有结果</td></tr>') + '</tbody></table></div>' +
+      '<div class="calc-note">' + lang('0 为当前种子。编号表示相对位置，不喝饮料或饮料命中推进 1 步，饮料未命中推进 2 步。',
+        '0 is the current seed. No drink or a drink hit advances 1 step. A miss advances 2 steps.') +
       (multi ? '当前勾选多张饮料券，表格按「每种饮料各跑一遍」列出；取消到只剩一张可以得到单一序列。' : '') + '</div>';
+    if (st.reverse) {
+      $('#csOut .calc-note').textContent = lang('回退会将该行的「反推种子」写入装备库。装备能力是从该种子模拟的下一抽，无法确认当时是否喝了饮料。',
+        'Roll back saves the prior seed in this row. The ability is a simulated next roll. Past drink use is unknown.');
+    }
 
-    $$('button[data-useseed]').forEach(function (b) {
+    $$('#csOut button[data-saveseed]').forEach(function (b) {
       b.addEventListener('click', function () {
-        $('#csSeed').value = b.dataset.useseed;
-        $('#csStart').value = 0;
-        saveSeedUi();
-        updateSeed();
-      });
-    });
-    $$('button[data-saveseed]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        if (window.GEAR_DATA) {
-          var db = window.GEAR_DATA.load();
-          var g = db.gear[st.gearKey];
-          if (g) {
-            g.seed = parseInt(b.dataset.saveseed, 16) >>> 0;
-            window.GEAR_DATA.save(db);
-            $('#csHint').textContent = '已保存到装备库';
-          }
+        const db = window.GEAR_DATA?.load();
+        const g = db?.gear[st.gearKey];
+        if (!g) {
+          $('#csHint').textContent = lang('装备库中没有这件装备，未保存','Gear not in library. Seed not saved.');
+          return;
         }
+        g.seed = parseInt(b.dataset.saveseed, 16) >>> 0;
+        try {
+          SEED_SYNC.saveExternal(db, st.reverse ? 'rewind' : 'predict');
+        } catch (err) {
+          $('#csHint').textContent = lang('保存失败，请检查本地存储空间','Save failed. Check browser storage.');
+          return;
+        }
+        $('#csHint').textContent = (st.reverse ? lang('已回退至 ','Rolled back to ') : lang('已保存到装备库 ','Saved to library ')) + b.dataset.saveseed;
         $('#csSeed').value = b.dataset.saveseed;
         $('#csStart').value = 0;
         saveSeedUi();
@@ -2361,10 +2463,14 @@
       if (VIEWS.indexOf(view) < 0) VIEWS.push(view);
     },
     render: renderView,
+    seedsChanged: seedsChanged,
     searchRoute: searchRoute,
     nextRoll: nextRoll,
     rollSequence: rollSequence,
     advance: advance,
+    previousSeed: previousSeed,
+    seedWindow: seedWindow,
+    seedPosition: seedPosition,
     skillName: skillName,
     skillIcon: skillIcon,
     typeIcon: typeIcon,

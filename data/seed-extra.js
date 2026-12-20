@@ -56,18 +56,25 @@
       return;
     }
     var drinks = (C.G && C.G.wheel) ? C.G.wheel.slice() : [];
-    /* 展示的步数跟随「技能槽数量」设置 */
-    var N = Math.max(1, Math.min(20, Number(st.slots) || 10));
-    var start = st.seed >>> 0;
-    for (var offset = 0; offset < st.start; offset++) start = C.advance(start);
-    var seeds = [start];
-    for (var i = 1; i <= N + 2; i++) seeds.push(C.advance(seeds[i - 1]));
+    // 保持连线从左到右表示真实抽取方向，反向查看时将靠近当前的节点放在右端。
+    var seeds = C.seedWindow(st);
+    if (st.reverse) {
+      seeds.reverse();
+    } else if (drinks.length) {
+      // 命中判定只取决于种子。补齐连续喝饮料抽取指定次数所需的节点。
+      const rolls = C.rollSequence(seeds[0],st.brandId,drinks[0],st.slots);
+      const last = rolls[rolls.length-1].offset;
+      while (seeds.length <= last) seeds.push(C.advance(seeds[seeds.length-1]));
+    }
+    const N = seeds.length-1;
+    const anchor = st.reverse ? N : 0;
+    const positionAt = i => st.reverse ? i-N-st.start : i+st.start;
 
     function rollAt(seed, drink) {
       return C.nextRoll(seed, st.brandId, drink);
     }
 
-    var nodeW = 208, gapX = 74, headH = 30, rowH = 22;
+    var nodeW = 240, gapX = 74, headH = 30, rowH = 22;
     var rows = 1 + drinks.length;
     var colH = headH + rows * rowH + 10;
     var top = 22;
@@ -78,6 +85,10 @@
     function connY() { return top + headH / 2; }              // 连接点 = 标题行中线
     function noDrinkY() { return top + headH + rowH / 2; }
     function drinkY(j) { return top + headH + (j + 1) * rowH + rowH / 2; }
+    function destination(x,y,position) {
+      return '<text x="'+(x+nodeW-14)+'" y="'+(y+15)+'" text-anchor="end" fill="var(--muted)" font-size="10.5">→ '+
+        C.seedPosition(position)+'</text>';
+    }
 
     var lines = '', boxes = '';
 
@@ -94,7 +105,7 @@
       // 喝：每行的目标节点由命中结果决定 —— 命中走 1 步，未命中走 2 步
       for (var j = 0; j < drinks.length; j++) {
         var rj = rollAt(seeds[k], drinks[j]);
-        var step = rj.viaDrink ? 1 : 2;
+        var step = rj.steps;
         var tgt = k + step;
         if (tgt > N) continue;
         var sy = drinkY(j);
@@ -110,11 +121,13 @@
     for (var m = 0; m <= N; m++) {
       var x = nodeX(m);
       boxes += '<rect x="' + x + '" y="' + top + '" width="' + nodeW + '" height="' + colH +
-        '" rx="10" fill="var(--panel)" stroke="' + (m === 0 ? 'var(--accent)' : 'var(--border)') + '"/>';
+        '" rx="10" fill="var(--panel)" stroke="' + (m === anchor ? 'var(--accent)' : 'var(--border)') + '"/>';
       // 连接点
-      boxes += '<circle cx="' + x + '" cy="' + connY() + '" r="3.4" fill="' + (m === 0 ? 'var(--accent)' : '#6f9bff') + '"/>';
-      boxes += '<text x="' + (x + 12) + '" y="' + (top + 19) + '" fill="var(--muted)" font-size="10.5">' +
-        (m === 0 ? '起始 ' : '第 ' + m + ' 步 ') + '0x' + (seeds[m] >>> 0).toString(16) + '</text>';
+      boxes += '<circle cx="' + x + '" cy="' + connY() + '" r="3.4" fill="' + (m === anchor ? 'var(--accent)' : '#6f9bff') + '"/>';
+      const position = positionAt(m);
+      const current = window.I18N?.lang==='en' ? 'Current seed' : '当前种子';
+      boxes += '<text data-position="'+position+'" x="' + (x + 12) + '" y="' + (top + 19) + '" fill="var(--muted)" font-size="10.5">' +
+        C.seedPosition(position) + (position === 0 ? ' · '+current : '') + ' · 0x' + (seeds[m] >>> 0).toString(16) + '</text>';
 
       // 不喝
       var noD = rollAt(seeds[m], null);
@@ -125,6 +138,7 @@
       boxes += '<image x="' + (x + 50) + '" y="' + (y0 + 3) + '" width="13" height="13" href="' + assetUrl('skill', (noD.skill || 'Unknown') + '.png') + '"/>';
       boxes += '<text x="' + (x + 67) + '" y="' + (y0 + 15) + '" fill="var(--text)" font-size="10.5">' +
         esc(skillShort(noD.skill)) + '</text>';
+      boxes += destination(x,y0,position+noD.steps);
 
       // 14 种饮料
       drinks.forEach(function (dr, j) {
@@ -139,13 +153,19 @@
         boxes += '<image x="' + (x + 96) + '" y="' + (y + 3) + '" width="13" height="13" href="' + assetUrl('skill', (g.skill || 'Unknown') + '.png') + '"/>';
         boxes += '<text x="' + (x + 113) + '" y="' + (y + 15) + '" fill="' + (g.viaDrink ? '#e06767' : 'var(--text)') +
           '" font-size="10.5">' + esc(skillShort(g.skill)) + '</text>';
+        boxes += destination(x,y,position+g.steps);
       });
     }
 
-    container.innerHTML =
-      
+    container.innerHTML = (st.reverse ? '<div class="calc-note">'+(window.I18N?.lang==='en'
+      ? 'Earlier seeds are on the left. Lines show possible rolls, not recorded actions.'
+      : '左侧为更早的种子，向左滚动查看。连线表示从左往右可能的抽取结果，实际操作请查种子变更记录。')+'</div>' : '')+
       '<div class="tl-scroll"><svg viewBox="0 0 ' + W + ' ' + H + '" class="tl-svg" style="width:' + W + 'px;height:' + H + 'px">' +
       lines + boxes + '</svg></div>';
+    if (st.reverse) {
+      const scroll = container.querySelector('.tl-scroll');
+      scroll.scrollLeft = scroll.scrollWidth;
+    }
   }
 
   function BASE_SHIM() { return './assets/'; }

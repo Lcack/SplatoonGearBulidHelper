@@ -22,7 +22,7 @@
       g.seed = SEEDKEY.derive(id, g.slot, g.gearId);
       changed++;
     });
-    D.save(db);
+    SEED_SYNC.saveExternal(db, 'derive');
     try { localStorage.setItem('splat3_seedkey', JSON.stringify({ key: key, h: h })); } catch (e) {}
     if (msg) {
       var en = window.I18N && I18N.lang !== 'zh';
@@ -66,7 +66,7 @@
         var seeds = D.parseSeedDb(json);
         var store = D.load();
         var r = D.mergeSeeds(store, seeds);
-        D.save(store);
+        SEED_SYNC.saveExternal(store, 'import');
         msg.className = 'hint';
         msg.style.color = '';
         msg.textContent = '导入 seedchecker 数据库：回填种子 ' + r.filled + ' 件，种子为 0 的 ' + r.zero +
@@ -145,7 +145,7 @@
     }
     var clr = $('#btnGearClear');
     if (clr) clr.addEventListener('click', function () {
-      if (!confirm('清除全部观星装备数据？装备库里导入的记录会一起清空。')) return;
+      if (!confirm('清除全部观星装备数据？装备库和种子变更记录会一起清空。')) return;
       D.clear();
       var msg = $('#gearMsg');
       if (msg) { msg.textContent = '已清除'; }

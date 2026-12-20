@@ -4,6 +4,52 @@ const { pathToFileURL } = require('node:url');
 const { resolve } = require('node:path');
 const { chromium } = require('playwright');
 
+// 用无饮料的实际抽取序列穷举起点，独立核对四个圆圈的 3⁴ 种状态。
+async function checkPatterns(page){
+  await page.evaluate(()=>{
+    document.querySelectorAll('#flSkills .on').forEach(b=>{
+      if(b.dataset.flskill!=='HumanMove_Up')b.click();
+    });
+    document.querySelectorAll('#csFilter .drinkchip.on').forEach(b=>b.click());
+    $('#flCount').value='100';
+    const ref='HumanMove_Up';
+    const gear=GEAR_DATA.list();
+    for(let n=0;n<81;n++){
+      const marks=[...document.querySelectorAll('#flPattern button')].map((button,index)=>{
+        const mark=['?','✓','✕'][Math.floor(n/3**index)%3];
+        for(let i=0;i<2 && button.textContent!==mark;i++)button.click();
+        return mark;
+      });
+      $('#flGo').click();
+      const same=marks.slice(1).filter(m=>m==='✓').length;
+      const length=marks.slice(1).filter(m=>m!=='?').length;
+      const expected=new Map();
+      for(const g of gear){
+        if(marks[0]!=='?' && (marks[0]==='✓')!==(g.main===ref))continue;
+        let seed=g.seed;
+        for(let adv=0;adv<=30;adv++){
+          const subs=CALC.rollSequence(seed,g.brand,null,length).map(r=>r.skill);
+          if(subs.filter(id=>id===ref).length===same){
+            expected.set(g.name,{cost:length?String(adv+length):'—',subs});
+            break;
+          }
+          seed=CALC.advance(seed);
+        }
+      }
+      for(const row of document.querySelectorAll('#flOut .fl-row')){
+        const name=row.querySelector('.fl-item-name').textContent;
+        const actual=[...row.querySelectorAll('.sc.small:not(.empty) img')].map(img=>img.src.split('/').pop().slice(0,-4));
+        const match=expected.get(name);
+        if(!match || match.cost!==row.querySelector('.fl-cost').textContent || actual.join()!==match.subs.join())
+          throw Error('组合结果不符 '+marks.join('')+' '+name);
+        expected.delete(name);
+      }
+      if(expected.size)throw Error('组合漏项 '+marks.join(''));
+    }
+    $('#flReset').click();
+  });
+}
+
 async function check(page) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -22,11 +68,57 @@ async function check(page) {
     await click('#atAlternatives summary');
     await click('#atGo');
   };
+  const checkSlotBadges = async () => {
+    const widths = await page.locator('.fl-table th').evaluateAll(ths=>ths.map(th=>th.offsetWidth));
+    const [,,cost,brand,,advance,tickets,chunks] = widths;
+    assert.ok(cost < brand && advance < tickets && chunks < tickets, '筛选列宽不符合预期 '+widths.join(','));
+    const rows = await page.locator('.fl-name').evaluateAll(items=>items.map(el=>({
+      n:Number(el.querySelector('.fl-item-name').textContent.match(/\d+$/)[0]),
+      badge:el.querySelector('.fl-slots')?.textContent || '',
+      slot:el.querySelector('.calc-ap').getBoundingClientRect().left,
+      badges:[...el.querySelectorAll('.calc-rate')].map(b=>b.getBoundingClientRect().left),
+      nameRight:el.querySelector('.fl-item-name').getBoundingClientRect().right
+    })));
+    assert.equal(new Set(rows.map(r=>r.slot)).size,1);
+    assert.equal(new Set(rows.flatMap(r=>r.badges)).size,1);
+    assert.ok(rows.every(r=>r.nameRight<r.slot));
+    assert.ok(rows.some(r=>r.n%3===1) && rows.some(r=>r.n%3===2) && rows.some(r=>r.n%3===0));
+    for(const {n,badge} of rows)assert.equal(badge,n%3 ? '仅'+(n%3)+'个小技能槽' : '');
+  };
   const lastPlan = () => page.evaluate(() => GEARS.at(-1).plan);
 
   await page.goto(pathToFileURL(resolve(__dirname, '../index.html')).href);
   assert.equal(await page.locator('#view-gearlib input[type=file],#btnGlImport').count(),0);
   await page.evaluate(() => GEAR_DATA.clear());
+  await visit('gearlib');
+  await click('#glMissing');
+  assert.deepEqual(await page.locator('#glColumns section').evaluateAll(cols=>cols.map(c=>c.querySelectorAll('li').length)),[266,356,247]);
+  await click('#glTemporary');
+  assert.equal(await page.locator('#glColumns li').count(),870);
+  assert.match(await page.innerText('#glColumns'),/祭典T恤/);
+  assert.doesNotMatch(await page.innerText('#glColumns'),/获取方式待核实|undefined/);
+  assert.ok(await page.locator('#glColumns img').evaluateAll(async imgs=>{
+    await Promise.all(imgs.map(img=>{img.loading='eager';return img.decode();}));
+    return imgs.length===870;
+  }));
+  await page.keyboard.press('Escape');
+  await page.evaluate(()=>{
+    const items=Object.values(GAME_DATA.gear).filter(g=>g.source!=='Impossible');
+    const g=items.find(g=>g.slot==='clothes' && items.some(x=>x.slot==='head' && x.id===g.id));
+    const city=items.find(x=>x.slot==='shoes');
+    GEAR_DATA.save({gear:{
+      one:{slot:g.slot,name:'旧名',gearId:g.id},
+      two:{slot:g.slot,name:g.name,gearId:g.id},
+      three:{slot:city.slot,name:city.name}
+    }});
+    GEARLIB.render();
+  });
+  await page.fill('#glSearch','不存在');
+  await click('#glMissing');
+  assert.deepEqual(await page.locator('#glColumns section').evaluateAll(cols=>cols.map(c=>c.querySelectorAll('li').length)),[266,355,246]);
+  await click('#gearCollection button');
+  await click('#btnGlClear');
+  await page.evaluate(()=>GEAR_DATA.clear());
   await visit('settings');
   const upload = async (json, message) => {
     const chooser = page.waitForEvent('filechooser');
@@ -36,21 +128,49 @@ async function check(page) {
     });
     await page.waitForFunction(msg => document.querySelector('#gearMsg').textContent.includes(msg), message);
   };
-  await upload({gear:{data:{headGears:{nodes:[{name:'导入测试帽',headGearId:101}]}}}},'新增 1 件');
-  await upload({GearDB:{HaveGearHeadMap:{101:{RandomContext:12345}}}},'回填种子 1 件');
+  await upload({gear:{data:{headGears:{nodes:[{name:'导入测试帽',headGearId:101,additionalGearPowers:[null,null]}]}}}},'新增 1 件');
+  await upload({GearDB:{HaveGearHeadMap:{101:{RandomContext:12345,ExSkillArray:[1,2,3]}}}},'回填种子 1 件');
   await visit('gearlib');
   assert.match(await page.innerText('#glGrid'),/导入测试帽/);
-  assert.equal(await page.evaluate(()=>Object.values(GEAR_DATA.load().gear)[0].seed),12345);
+  const imported=await page.evaluate(()=>Object.values(GEAR_DATA.load().gear)[0]);
+  assert.equal(imported.seed,12345);
+  assert.equal(imported.subSlots,2);
+  assert.equal(imported.subs.length,3);
+
+  await visit('library');
+  await click('#btnAdd');
+  await page.fill('#addSearch',await page.evaluate(()=>GEAR_INDEX.find(g=>g.slot==='头').id));
+  await click('#addResults .pick');
+  const selects=page.locator('#planRow select');
+  assert.equal(await selects.count(),4);
+  const chosen=['ComeBack',run,swim,run];
+  for(const [i,value] of chosen.entries()){
+    const sel=selects.nth(i);
+    await sel.click();
+    assert.ok(await sel.evaluate(s=>s.matches(':open')));
+    assert.ok(await sel.evaluate(s=>[...s.options].every(o=>o.firstElementChild?.tagName==='IMG' &&
+      o.firstElementChild.src.endsWith('/'+(o.value||'Unknown')+'.png'))));
+    await sel.locator('option img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode())));
+    await page.keyboard.press('Escape');
+    await sel.selectOption(value);
+    assert.ok((await sel.locator('selectedcontent img').getAttribute('src')).endsWith('/'+value+'.png'));
+  }
+  await click('#btnAddStep');
+  assert.deepEqual(await selects.evaluateAll(items=>items.map(s=>s.value)),chosen);
+  await click('#btnSave');
+  await page.reload();
+  assert.deepEqual(await page.evaluate(()=>GEARS[0].plan),{main:'ComeBack',subs:[run,swim,run]});
   await page.evaluate(() => {
     GEARS = [];
     DONE = [];
     saveStore();
     const gear = {};
     for (let i = 1; i <= 12; i++) {
-      const name = '测试' + i;
-      gear['head:' + name] = {
-        slot: 'head', name, brand: 'B17', seed: i * 1234567,
-        main: 'HumanMove_Up', subs: ['Action_Up', null, null]
+      const name = (i%2 ? '测试' : '测试用特别长的装备名称换行后仍应对齐') + i;
+      const slot = ['head','clothes','shoes'][i%3];
+      gear[slot+':'+name] = {
+        slot, name, brand: 'B17', seed: i * 1234567,
+        main: 'HumanMove_Up', subs: ['Action_Up', null, null].slice(0,i%3 || 3)
       };
     }
     GEAR_DATA.save({ gear });
@@ -118,27 +238,44 @@ async function check(page) {
 
   await visit('calc-seed');
   await click('[data-smode=filter]');
+  const checkFilterMode = async mode => {
+    assert.equal(await page.locator('#flModes.seg button.on[aria-pressed="true"]').getAttribute('data-filter-mode'),mode);
+    const gap = await page.locator('#flModes button').evaluateAll(([a,b])=>
+      b.getBoundingClientRect().left-a.getBoundingClientRect().right);
+    assert.equal(gap,0);
+  };
+  await checkFilterMode('target');
   await chooseRun('[data-fc=main]', 4);
   await click('#flGo');
+  await checkSlotBadges();
   await addResult();
   assert.deepEqual(await lastPlan(), { main: run, subs: [run, run, run] });
 
   await click('[data-filter-mode=quick]');
+  await checkFilterMode('quick');
   await click('#flGo');
+  await checkSlotBadges();
   const costs = await page.locator('.fl-cost').evaluateAll(nodes => nodes.map(n => +n.textContent));
   assert.equal(costs.length, 10);
   assert.deepEqual(costs, [...costs].sort((a, b) => a - b));
   await addResult();
   const triple = (await lastPlan()).subs;
   assert.ok(triple[0] && triple.length === 3 && new Set(triple).size === 1);
-  await click('[data-flsize="2"]');
+  await checkPatterns(page);
+  const twoMatching = async()=>{
+    assert.deepEqual(await page.locator('#flPattern button').allTextContents(),['?','✓','✓','✓']);
+    await click('[data-pattern="3"]');
+    await click('[data-pattern="3"]');
+    assert.deepEqual(await page.locator('#flPattern button').allTextContents(),['?','✓','✓','?']);
+  };
+  await twoMatching();
   assert.equal(await page.locator('#flSkills .on').count(), 14);
   assert.deepEqual(await page.locator('#csFilter .bar > .frow > label:first-child')
     .evaluateAll(labels => labels.slice(0,4).map(x => x.textContent)), ['目标组合','部位','小技能','饮料券']);
   await click('[data-flskill="HumanMove_Up"]');
   await click('#flReset');
   assert.equal(await page.locator('#flSkills .on').count(),14);
-  await click('[data-flsize="2"]');
+  await twoMatching();
   await page.locator('[data-flskill]').evaluateAll(chips => chips.forEach(c => {
     if(!['HumanMove_Up','SquidMove_Up'].includes(c.dataset.flskill))c.click();
   }));
@@ -148,7 +285,19 @@ async function check(page) {
   await click('#flGo');
   await addResult();
   assert.deepEqual((await lastPlan()).subs, [swim, swim, '']);
+  await checkSlotBadges();
 
+  await click('[data-pattern="3"]');
+  await click('[data-pattern="3"]');
+  await click('[data-pattern="0"]');
+  await click('#flGo');
+  assert.equal(await page.locator('.fl-row').count(),0); // All synthetic gear has Run Speed as main.
+  await click('[data-pattern="0"]');
+  await click('#flGo');
+  await addResult();
+  const mixed=(await lastPlan()).subs;
+  assert.equal(mixed.filter(x=>x===swim).length,2);
+  assert.equal(mixed.filter(x=>x && x!==swim && x!=='*').length,1);
   await click('[data-use2]');
   await page.fill('#csSeed', '0x12345678');
   await visit('library');
@@ -200,7 +349,7 @@ async function check(page) {
     const page = await browser.newPage({ locale: 'zh-CN' });
     page.setDefaultTimeout(6000);
     await check(page);
-    console.log('设置页导入、备忘录即时渲染、目标技能、种子筛选及分部位局数检查通过');
+    console.log('设置页导入、装备图鉴、技能图标、槽数标记、备忘录、种子筛选及分部位局数检查通过');
   } finally {
     await browser.close();
   }
