@@ -7,6 +7,7 @@ const { chromium } = require('playwright');
 // 用无饮料的实际抽取序列穷举起点，独立核对四个圆圈的 3⁴ 种状态。
 async function checkPatterns(page){
   await page.evaluate(()=>{
+    for(const id of ['flChunks','flExTodo','flExDone'])if($('#'+id).checked)$('#'+id).click();
     document.querySelectorAll('#flSkills .on').forEach(b=>{
       if(b.dataset.flskill!=='HumanMove_Up')b.click();
     });
@@ -38,7 +39,7 @@ async function checkPatterns(page){
       }
       for(const row of document.querySelectorAll('#flOut .fl-row')){
         const name=row.querySelector('.fl-item-name').textContent;
-        const actual=[...row.querySelectorAll('.sc.small:not(.empty) img')].map(img=>img.src.split('/').pop().slice(0,-4));
+        const actual=[...row.cells[1].querySelectorAll('.sc.small:not(.empty) img')].map(img=>img.src.split('/').pop().slice(0,-4));
         const match=expected.get(name);
         if(!match || match.cost!==row.querySelector('.fl-cost').textContent || actual.join()!==match.subs.join())
           throw Error('组合结果不符 '+marks.join('')+' '+name);
@@ -48,6 +49,95 @@ async function checkPatterns(page){
     }
     $('#flReset').click();
   });
+}
+
+// 当前目标是三主省。分别覆盖有饮料、三副省、仅两副省和无需提示。
+async function checkCheaperCombos(p) {
+  const click = s=>p.locator(s).first().click();
+  const nav = v=>click('[data-view="'+v+'"]');
+  await p.evaluate(()=>{
+    const gear={};
+    GEARS=[];DONE=[];saveStore();
+    for(const [name,seed,main,slot,subSlots] of [
+      ['露营帽',740502,'InkRecovery_Up','head',3],
+      ['五分割帽',200044915,'HumanMove_Up','head',3],
+      ['薄荷绿T恤',8424647,'SquidMove_Up','clothes',2],
+      ['海马鞋 黄色',1650411,'MainInk_Save','shoes',1]
+    ])gear[slot+':'+name]={name,seed,main,slot,subSlots,brand:'B17',subs:Array(subSlots).fill(null)};
+    GEAR_DATA.save({gear});
+  });
+  await nav('calc-seed');await click('[data-smode=filter]');
+  await click('[data-filter-mode=target]');await click('#flReset');
+  await click('[data-fc=sub0]');
+  for(let i=0;i<3;i++)await click('.inline-skillbar [data-isb=MainInk_Save]');
+  await click('#flGo');
+  for(const mode of ['target','quick']){
+    if(mode==='quick'){
+      await click('[data-filter-mode=quick]');
+      await click('#flReset');
+      await p.locator('#flSkills .on').evaluateAll(chips=>chips.forEach(c=>{
+        if(c.dataset.flskill!=='MainInk_Save')c.click();
+      }));
+      await click('#flGo');
+    }
+    const row=name=>p.locator('.fl-row').filter({hasText:name});
+    const icons=locator=>locator.locator('.sc img').evaluateAll(imgs=>imgs.map(img=>img.src.split('/').pop().slice(0,-4)));
+    const triple=row('五分割帽').locator('.fl-better');
+    const pair=row('薄荷绿T恤').locator('.fl-better');
+    const sub='SubInk_Save',main='MainInk_Save';
+    assert.deepEqual(await icons(triple),['HumanMove_Up',sub,sub,sub]);
+    assert.deepEqual(await icons(pair),['SquidMove_Up',sub,sub,'Unknown']);
+    await triple.hover();
+    const tip=p.locator('.fl-alt-tip:visible');
+    assert.match(await tip.innerText(),/代价 3（原目标 5）/);
+    assert.deepEqual(await tip.locator('li span:nth-child(2)').allTextContents(),Array(3).fill('不喝饮料'));
+    assert.deepEqual(await tip.locator('li b').allTextContents(),['+1','+2','+3']);
+    const drink=row('露营帽').locator('.fl-better');
+    await drink.hover();
+    assert.equal(await drink.locator('.fl-needs-drink').innerText(),'需饮料');
+    assert.deepEqual(await tip.locator('li span:nth-child(2)').allTextContents(),['主省饮料','不喝饮料']);
+    assert.deepEqual(await tip.locator('li b').allTextContents(),['+2','+3']);
+    await p.mouse.move(0,0);
+    assert.equal(await tip.count(),0);
+    assert.equal(await row('海马鞋 黄色').locator('.fl-better').count(),0);
+    assert.equal(await row('薄荷绿T恤').locator('.fl-slots').innerText(),'仅2个小技能槽');
+    assert.deepEqual(await icons(row('五分割帽').locator('td').nth(1)),['HumanMove_Up',main,main,main]);
+    for(const width of [1600,1280]){
+      await p.setViewportSize({width,height:900});
+      assert.ok(await p.evaluate(()=>$('#flOut').scrollWidth<=$('#flOut').clientWidth &&
+        [...document.querySelectorAll('.fl-better')].every(b=>Math.abs(b.getBoundingClientRect().right-
+          b.closest('.fl-name').getBoundingClientRect().right)<1)));
+    }
+    // 限制为副省饮料后，原目标仍能做，备选所需的主省饮料未选中。
+    await p.locator('#csFilter .drinkchip.on').evaluateAll(chips=>chips.forEach(c=>{
+      if(c.dataset.drink!=='SubInk_Save')c.click();
+    }));
+    await click('#flGo');
+    assert.equal(await row('露营帽').count(),1);
+    assert.equal(await drink.count(),0);
+    await p.locator('#csFilter .drinkchip:not(.on)').evaluateAll(chips=>chips.forEach(c=>c.click()));
+    await click('#flGo');
+  }
+  await click('[data-filter-mode=target]');
+  await p.locator('.fl-row').filter({hasText:'五分割帽'}).locator('.fl-name').click();
+  await click('.fl-detail:visible [data-addtodo]');
+  await click('#atGo');
+  assert.deepEqual(await p.evaluate(()=>GEARS.at(-1).plan.subs),Array(3).fill('MainInk_Save'));
+  // 纯自然三同不能被需要喝两种饮料的两同误报为更优。
+  await p.evaluate(()=>{
+    const g={slot:'head',name:'样本',main:'MainInk_Save',subs:[null,null,null],brand:'B17',seed:12218283};
+    GEAR_DATA.save({gear:{'head:样本':g}});
+  });
+  await click('#flReset');
+  await click('[data-fc=sub0]');
+  for(let i=0;i<3;i++)await click('.inline-skillbar [data-isb=JumpTime_Save]');
+  await click('#flGo');
+  assert.equal(await p.locator('.fl-cost').innerText(),'3');
+  assert.equal(await p.locator('.fl-better').count(),0);
+  await click('.fl-name');
+  await click('[data-addtodo]');
+  assert.match(await p.locator('#atAlternatives summary').textContent(),/0\.2/);
+  await click('#atClose');
 }
 
 async function check(page) {
@@ -243,6 +333,14 @@ async function check(page) {
     const gap = await page.locator('#flModes button').evaluateAll(([a,b])=>
       b.getBoundingClientRect().left-a.getBoundingClientRect().right);
     assert.equal(gap,0);
+    assert.ok(await page.evaluate(()=>{
+      const switches=[$('#flChunks'),$('#flExTodo'),$('#flExDone')];
+      const controls=[$('#flCount'),$('#flGo'),$('#flReset')];
+      return switches.every(s=>s.checked) && $('#flChunkSlot').value==='first' &&
+        switches.slice(1).every(s=>getComputedStyle(s.closest('label')).borderLeftWidth==='1px') &&
+        controls.every(el=>el.closest('.frow')===$('#flCount').closest('.frow')) &&
+        $('#flCount').getBoundingClientRect().top>$('#flExDone').closest('label').getBoundingClientRect().bottom;
+    }));
   };
   await checkFilterMode('target');
   await chooseRun('[data-fc=main]', 4);
@@ -262,6 +360,7 @@ async function check(page) {
   const triple = (await lastPlan()).subs;
   assert.ok(triple[0] && triple.length === 3 && new Set(triple).size === 1);
   await checkPatterns(page);
+  await checkFilterMode('quick');
   const twoMatching = async()=>{
     assert.deepEqual(await page.locator('#flPattern button').allTextContents(),['?','✓','✓','✓']);
     await click('[data-pattern="3"]');
@@ -329,9 +428,10 @@ async function check(page) {
   await visit('library');
   await click('#btnLibLayout');
   await click('[data-libdrink="HumanMove_Up"]');
-  assert.deepEqual(await totals(), [7, 1, 2]);
+  // 走速饮料每局约 2250 EXP，头第一槽 1 局，第二槽预练 3 局，脚第一槽无需预练。
+  assert.deepEqual(await totals(), [4, 1, 0]);
   await click('#libGrid .step input');
-  assert.deepEqual(await totals(), [6, 1, 2]);
+  assert.deepEqual(await totals(), [3, 1, 0]);
   await click('#libStats .statscard');
   assert.equal(await page.locator('#statsDetail .row').count(), 1);
   await click('#statsClose');
@@ -339,7 +439,8 @@ async function check(page) {
   await click('[data-tab=act]');
   await click('[data-layout=columns]');
   await click('#todoDrinkFilter [data-drink="HumanMove_Up"]');
-  assert.deepEqual(await totals(), [6, 1, 2]);
+  assert.deepEqual(await totals(), [3, 1, 0]);
+  await checkCheaperCombos(page);
   assert.deepEqual(errors, []);
 }
 

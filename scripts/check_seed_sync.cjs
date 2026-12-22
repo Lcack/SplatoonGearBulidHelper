@@ -8,7 +8,14 @@ const {readFile} = require('node:fs/promises');
 async function test(page) {
   const errors = [], dialogs = [];
   page.on('pageerror', e=>errors.push(e.message));
-  page.on('dialog', d=>{dialogs.push(d.message()); d.accept();});
+  let cancel = false;
+  page.on('dialog', d=>{dialogs.push(d.message()); cancel ? d.dismiss() : d.accept();});
+  const restore = async (pos=0)=>{
+    await page.locator('#seedLogRows [data-restore]').nth(pos).click();
+    const question = dialogs.shift();
+    assert.match(question,/还原到这次变更前/);
+    return question;
+  };
   page.setDefaultTimeout(4500);
   const click = selector=>page.locator(selector).first().click();
   const nav = name=>click('[data-view="'+name+'"]');
@@ -58,6 +65,16 @@ async function test(page) {
   await toggle(1); // 第三步的饮料由命中改为未命中
   await seed(1147115903);
   assert.equal((await read()).seedHistory.at(-1).replayed,1);
+  // 即使重算后种子数值恰好没变，也要能还原勾选，再继续正常重算。
+  await nav('todo');
+  await click('#view-todo [data-seed-log]');
+  await restore();
+  assert.equal(await page.evaluate(()=>GEARS[0].steps[1].ok),1);
+  await seed(1147115903);
+  await restore();
+  assert.equal(await page.evaluate(()=>GEARS[0].steps[1].ok),0);
+  await page.keyboard.press('Escape');
+  await nav('library');
   await toggle(2);
   await seed(3764294230);
   await toggle(0);
@@ -74,8 +91,33 @@ async function test(page) {
   assert.equal(await page.locator('#doneGrid .gear-seed-log, #glGrid .gear-seed-log').count(),0);
   await click('#doneGrid .card');
   await click('#btnGearHistory');
-  assert.equal(await page.locator('#seedLogRows tr').count(),13);
+  assert.equal(await page.locator('#seedLogRows tr').count(),15);
   assert.equal(await page.locator('#seedLogBack').count(),0);
+  // 取消确认、写入失败，都不能让已完成装备或种子发生变化。
+  const snapshot = ()=>page.evaluate(()=>[localStorage.getItem(STORE_KEY),localStorage.getItem(GEAR_DATA.KEY)]);
+  const completed = await snapshot();
+  cancel=true;
+  await restore();
+  cancel=false;
+  assert.deepEqual(await snapshot(),completed);
+  await page.evaluate(()=>{
+    const save=GEAR_DATA.save;
+    GEAR_DATA.save=()=>{GEAR_DATA.save=save; throw Error('restore failure');};
+  });
+  await restore();
+  assert.match(dialogs.shift(),/restore failure/);
+  assert.deepEqual(await snapshot(),completed);
+  assert.match(await restore(),/取消勾选第 9 步.*\n退回待完成/);
+  await seed(271505119);
+  assert.equal(await page.evaluate(()=>GEARS[0].steps[8].ok),0);
+  assert.equal(await page.locator('#modal.on').count(),0);
+  assert.equal((await read()).seedHistory.at(-1).kind,'restore');
+  await restore();
+  await seed(2489263877);
+  assert.equal(await page.evaluate(()=>DONE[0].finishIndex),8);
+  await page.keyboard.press('Escape');
+  await click('#doneGrid .card');
+  await click('#btnGearHistory');
   await page.keyboard.press('Escape');
   await click('#btnCancelEdit');
   await click('.undo-finish');
@@ -84,6 +126,13 @@ async function test(page) {
   await click('.gl-card[data-key="head:样本"]');
   await click('#gdHistory');
   assert.match(await page.innerText('#seedLogRows'),/撤销/);
+  // 撤销一次取消勾选，重新完成，再从历史返回。装备详情中的种子也要同步。
+  await restore();
+  await seed(2489263877);
+  assert.equal(Number(await page.inputValue('#gdSeed')),2489263877);
+  await restore();
+  await seed(271505119);
+  assert.equal(Number(await page.inputValue('#gdSeed')),271505119);
   await page.keyboard.press('Escape');
   await click('#gdClose');
   await click('.gl-card[data-key="shoes:样本"]');
@@ -134,7 +183,13 @@ async function test(page) {
   const route = [['+2',1732793370],['+3',3568270623],['+5',3583061580],['+7',3116796551]];
   assert.deepEqual(await positions(),[['0',271505119],...route,...route]);
   await click('[data-stab=timeline]');
+  await click('#csDrinkNone');
+  const rowCount=async()=>page.locator('#csOut .tl-svg image').count();
+  assert.equal(await rowCount(),(await timeline()).length);
+  await click('[data-sdrink=HumanMove_Up]');
   const forward = await timeline();
+  assert.equal(await rowCount(),forward.length*3); // 每格 1 个无饮料结果、1 张券和 1 个饮料结果
+  await click('#csDrinkAll');
   for (const [pos,value] of route) assert.equal(forward[Number(pos)][1],value);
   assert.match(await page.locator('#csOut [data-position="0"]').textContent(),/^0 · 当前种子/);
   await click('#csDirection [data-direction=reverse]');
@@ -233,6 +288,13 @@ async function test(page) {
   }));
   await click('#csSeedHistory');
   assert.equal(await page.locator('#seedLogRows tr').count(),headCount);
+  // 中间夹着另一件装备的记录。按头部历史回到第一次预测保存前，鞋不受影响。
+  assert.match(await restore(1),/之后的 1 条/);
+  assert.equal(Number(await page.inputValue('#csSeed')),18);
+  assert.equal(Number(await page.innerText('#csOut .seed-anchor .mono')),18);
+  assert.equal((await read()).gear['shoes:样本'].seed,949);
+  await restore();
+  assert.equal(Number(await page.inputValue('#csSeed')),second);
   await click('#seedLogScope [data-scope=all]');
   assert.equal(await page.locator('#seedLogRows tr').count(),60);
   await click('#seedLogMore');
@@ -259,6 +321,10 @@ async function test(page) {
   await nav('calc-seed');
   await click('#csSeedHistory');
   assert.equal(await page.innerText('#seedLogCount'),'共 61 条');
+  await restore();
+  assert.equal(Number(await page.inputValue('#csSeed')),948);
+  await restore();
+  assert.equal(Number(await page.inputValue('#csSeed')),949);
   await click('#seedHistory form button');
   // 装备库写入失败时，还原本次导入已写入的键。
   assert.ok(await page.evaluate(()=>{
@@ -278,6 +344,42 @@ async function test(page) {
     } finally { Storage.prototype.setItem=write; }
   }));
   assert.match(dialogs.shift(),/将覆盖/);
+  // 首次录入可以撤回到未设置。刷新、内置种子自动填充不能覆盖撤销结果。
+  await page.evaluate(()=>{
+    const key='shoes:样本';
+    const gear={...GEAR_DATA.load().gear[key],seed:null};
+    const db={gear:{[key]:gear}};
+    GEAR_DATA.save(db);
+    gear.seed=949;
+    SEED_SYNC.saveExternal(db,'derive');
+  });
+  await nav('calc-seed');
+  await click('#csSeedHistory');
+  assert.match(await restore(),/未设置种子/);
+  assert.equal(await page.inputValue('#csSeed'),'');
+  await page.reload();
+  await page.evaluate(()=>{
+    window.BAKED_SEED_DB={GearDB:{HaveGearShoesMap:{123:{RandomContext:777}}}};
+    GEAR_DATA.ensureBaked();
+  });
+  assert.equal((await read()).gear['shoes:样本'].seed,null);
+  await nav('gearlib');
+  await click('.gl-card[data-key="shoes:样本"]');
+  assert.equal(await page.inputValue('#gdSeed'),'');
+  await click('#gdClose');
+  await nav('calc-seed');
+  await click('#csSeedHistory');
+  await restore();
+  assert.equal(Number(await page.inputValue('#csSeed')),949);
+  // 旧弹窗不能覆盖刚从别处写入的新种子。
+  await page.evaluate(()=>{
+    const db=GEAR_DATA.load();
+    db.gear['shoes:样本'].seed=950;
+    SEED_SYNC.saveExternal(db,'manual');
+  });
+  await click('#seedLogRows [data-restore]');
+  assert.match(dialogs.shift(),/已变化/);
+  assert.equal((await read()).gear['shoes:样本'].seed,950);
   assert.deepEqual(errors,[]);
   assert.deepEqual(dialogs,[]);
 }

@@ -1,6 +1,22 @@
 /* 界面文本双语词典：中文 → 英文。渲染后由 applyLang() 遍历文本节点替换。 */
 (function () {
   var EN = {
+    '热门配装':'Popular builds','装备能力数据':'Ability stats',
+    '装备制作路线图':'Gear crafting roadmap','配装':'Plan a build','预测装备':'Predict gear',
+    '用配装分析器':'Use the analyzer','搭配技能':'to plan abilities','按装备或':'Choose gear or','技能组合筛选':'an ability combo',
+    '查看单件':'Review each','制作步骤':'crafting plan','按顺序制作':'Work through','全部装备':'the queue',
+    '查看成品装备':'View finished gear','搭配成套':'Combine gear','并收藏':'and save builds','装备数量':'Gear counts','导入装备 JSON':'Import gear JSON',
+    '仅将这件加入待完成':'Queue this item','已加入待完成':'Queued','查看待完成装备':'View pending gear',
+    '仅补全缺失的初始种子。已升级的装备可在「种子预测 → 装备种子找回」中查找当前种子。':'Only fills missing initial seeds. Use Recover gear seed to locate the current seed after upgrades.',
+    '首页':'Home','配装收藏夹':'Saved builds','自动配装器':'Build optimizer',
+    '装备种子找回':'Recover gear seed','种子找回':'Recover seed','初始种子':'Initial seed',
+    '查找范围':'Search range','查找种子':'Find seed','距离初始种子（步）':'Advances from initial seed',
+    '实际获得的小技能':'Rolled ability','仅首槽':'First slot only','全部槽位':'All slots',
+    '集中技能':'Group abilities','最低成本':'Lowest cost','饮料抽取':'Drink rolls','练至即将升到':'Train until just before level',
+    '添加配装':'Add build','保存配装':'Save build','编辑配装':'Edit build','添加文字标签':'Add text tag',
+    '对战模式':'Mode','应用到配装分析':'Apply to analyzer','不喝饮料时，每局基础装备经验':'Base gear XP per match without a drink',
+    '任意技能饮料生效时，装备经验按 1.5 倍估算。实际经验随对局结果变化。':'All ability drinks give 1.5× gear XP. Actual XP varies by match.',
+    '显示 SeedKey':'Show SeedKey','隐藏 SeedKey':'Hide SeedKey',
     '升级到': 'level up to',
     '碎片 →': 'chunk →',
     '饮料 →': 'drink →',
@@ -147,7 +163,8 @@
     '变更记录': 'Changes', '撤销完成': 'Undo completion', '变更前': 'Before', '变更后': 'After',
     '搜索装备名或种子': 'Search gear or seed', '加载更多': 'Load more',
     '已同步，取消勾选后可编辑': 'Synced. Uncheck before editing.',
-    '记录保存在本机，随全站备份导出。取消勾选可撤销对应的种子变更。': 'Stored locally and included in backups. Uncheck a step to reverse its change.',
+    '撤销': 'Undo', '还原': 'Restore',
+    '回到变更前会一并还原这件装备后续的种子变更。所有记录随全站备份导出。': 'Restoring an earlier state also reverts later seed changes for that gear. Backups include the full history.',
     '显示数量': 'Show', '筛选': 'Filter', '重置条件': 'Reset', '允许使用碎片': 'Allow Chunks',
     '大圆圈 = 装备自身的主技能（不限则不限制）；三个小圆圈 = 希望刷出来的副技能':
       'Large circle = the gear\'s own main ability (empty = any); three small circles = sub abilities you want.',
@@ -446,7 +463,7 @@
     try {
       if (window.CALC && CALC.render) {
         var h = (location.hash || '').replace('#', '');
-        if (['calc-seed', 'calc-build', 'calc-object','calc-comp'].indexOf(h) >= 0) CALC.render(h);
+        if (['calc-seed', 'calc-build', 'calc-object','calc-comp','calc-trends'].indexOf(h) >= 0) CALC.render(h);
       }
     } catch (e) {}
   }, 0);

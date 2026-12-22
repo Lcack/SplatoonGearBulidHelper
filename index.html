@@ -153,17 +153,17 @@ button.ghost{background:transparent}
 #planRow label{display:flex;align-items:center;gap:6px;white-space:nowrap}
 #planRow select{min-width:0;flex:1;font-size:13px;background:var(--panel)}
 @supports (appearance:base-select){
-  #planRow select,#planRow select::picker(select){appearance:base-select}
-  #planRow select{align-items:center;padding:5px 7px;gap:4px}
-  #planRow select::picker(select){background:var(--panel);color:var(--text);border:1px solid var(--border);
+  :is(#planRow,#rcTable,#btDist) select,:is(#planRow,#rcTable,#btDist) select::picker(select){appearance:base-select}
+  :is(#planRow,#rcTable,#btDist) select{align-items:center;padding:5px 7px;gap:4px}
+  :is(#planRow,#rcTable,#btDist) select::picker(select){background:var(--panel);color:var(--text);border:1px solid var(--border);
     border-radius:9px;min-width:158px;max-height:min(52vh,380px);padding:4px;box-shadow:0 8px 22px #0004}
-  #planRow selectedcontent,#planRow option{display:flex;align-items:center;gap:7px;min-width:0}
-  #planRow selectedcontent span{overflow:hidden;text-overflow:ellipsis}
-  #planRow option{padding:6px 9px;border-radius:6px;cursor:pointer}
-  #planRow option:checked{background:var(--panel2);color:var(--accent)}
-  #planRow option:hover,#planRow option:focus-visible{background:var(--accent2);color:white}
-  #planRow option::checkmark{order:1;margin-left:auto}
-  #planRow select img{width:21px;height:21px;flex:none;object-fit:contain}
+  :is(#planRow,#rcTable,#btDist) selectedcontent,:is(#planRow,#rcTable,#btDist) option{display:flex;align-items:center;gap:7px;min-width:0}
+  :is(#planRow,#rcTable,#btDist) selectedcontent span{overflow:hidden;text-overflow:ellipsis}
+  :is(#planRow,#rcTable,#btDist) option{padding:6px 9px;border-radius:6px;cursor:pointer}
+  :is(#planRow,#rcTable,#btDist) option:checked{background:var(--panel2);color:var(--accent)}
+  :is(#planRow,#rcTable,#btDist) option:hover,:is(#planRow,#rcTable,#btDist) option:focus-visible{background:var(--accent2);color:white}
+  :is(#planRow,#rcTable,#btDist) option::checkmark{order:1;margin-left:auto}
+  :is(#planRow,#rcTable,#btDist) select img{width:21px;height:21px;flex:none;object-fit:contain}
 }
 #atSteps .steplist,.steplist{display:block}
 #atSteps{margin-top:6px}
@@ -259,7 +259,9 @@ details.todocol[open] summary:before{content:'▾ '}
 .todocol .row{margin-bottom:8px}
 .statscard:hover{border-color:var(--accent);background:rgba(168,130,255,.08)}
 .frow .switchline{margin-left:6px;margin-right:6px}
-.frow .switchline + .switchline{margin-left:22px;padding-left:20px;border-left:1px solid var(--border)}
+.frow .switchline + .switchline,.fl-chunk-controls + .switchline{margin-left:22px;padding-left:20px;border-left:1px solid var(--border)}
+.fl-chunk-controls{display:inline-flex;align-items:center;gap:6px}
+.fl-toggles .switchline{gap:8px}
 .lvlcircle{padding:0;border:none;background:none;cursor:pointer;line-height:0}
 .lvlcircle img{width:26px;height:26px;object-fit:contain;border-radius:50%;background:var(--panel2)}
 .lvltext{font-size:12.5px;color:var(--text)}
@@ -444,6 +446,9 @@ html[lang="en"] .ba-rowlabel{min-width:46px;width:auto}
 #seedLogScroll .mono,#seedLogScroll time{white-space:nowrap}
 #seedLogScroll small{display:block;color:var(--muted);margin-top:3px}
 #seedLogScroll .seed-result{color:var(--accent)}
+#seedLogScroll [data-restore]{padding:5px 10px;font-size:13px;white-space:nowrap}
+#seedLogScroll th:last-child,#seedLogScroll td:last-child:not([colspan]){width:1%;text-align:center}
+#seedLogScroll [data-restore].earlier:not(:hover,:focus-visible){color:var(--muted);border-color:transparent;background:transparent}
 #seedNotice{position:fixed;bottom:32px;left:50%;transform:translateX(-50%);z-index:9999;
   max-width:min(90vw,640px);padding:10px 16px;background:var(--panel2);border:1px solid var(--accent2);
   border-radius:10px;box-shadow:0 6px 24px #0005;pointer-events:none;font-size:13px}
@@ -493,7 +498,7 @@ html:not([data-theme="light"]) img[src*="/Wsb_"]{filter:url(#subInk)}
 html:not([data-theme="light"]) img[src*="/Wsp_"]{filter:url(#specialInk)}
 #coSources{flex-wrap:wrap}
 #coSources button{display:inline-flex;align-items:center;gap:6px}
-#calcObjectBody input{width:64px}
+#calcObjectBody input[type=number]{width:64px}
 #calcObjectBody label img{vertical-align:middle}
 #coOut{overflow-x:auto}
 #coOut td{white-space:nowrap}
@@ -516,7 +521,7 @@ html:not([data-theme="light"]) img[src*="/Wsp_"]{filter:url(#specialInk)}
 .cmp-row{display:flex;gap:7px;align-items:center;margin-bottom:6px}
 .cmp-table tr.cmp-group td{background:var(--panel2);color:var(--accent);font-size:12px;padding:6px 10px}
 .wsel{position:relative;display:inline-block;flex:0 0 auto;width:262px}
-.wsel-btn{display:flex;align-items:center;gap:8px;width:100%;padding:5px 10px;background:var(--panel2);
+.wsel-btn{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:5px 10px;background:var(--panel2);
   border:1px solid var(--border);border-radius:7px;color:var(--text);cursor:pointer;font:inherit;font-size:13px}
 .wsel-btn img{width:32px;height:32px;object-fit:contain;flex:0 0 auto}
 .wsel-btn span{flex:1;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -525,9 +530,15 @@ html:not([data-theme="light"]) img[src*="/Wsp_"]{filter:url(#specialInk)}
   background:var(--panel);border:1px solid var(--border);border-radius:8px;margin-top:4px;
   box-shadow:0 10px 30px rgba(0,0,0,.45)}
 .wsel.open .wsel-menu{display:block}
-.wsel-query{position:sticky;top:0;width:100%;z-index:1}
+.wsel.open .wsel-btn{visibility:hidden}
+.wsel input.wsel-query{display:none;position:absolute;inset:0;width:100%;height:100%;padding:6px 12px;font:inherit;border-color:var(--accent)}
+.wsel.open .wsel-query{display:block}
+.wsel-heading{display:flex;align-items:center;gap:8px;padding:10px 12px 5px;font-size:12px;font-weight:700;color:var(--muted)}
+.wsel-heading::after,.comp-category h4::after{content:'';flex:1;height:1px;background:var(--border)}
+.wsel-item[hidden]{display:none}
+.wsel-empty{padding:12px}
 .wsel-item{display:flex;align-items:center;gap:8px;padding:5px 10px;cursor:pointer;font-size:12.5px}
-.wsel-item:hover{background:var(--panel2)}
+.wsel-item:hover,.wsel-item.pointed{background:var(--panel2)}
 .wsel-item.on{background:rgba(168,130,255,.18)}
 .wsel-item img{width:28px;height:28px;object-fit:contain;flex:0 0 auto}
 .gtitle-main{display:flex;align-items:center;gap:10px}
@@ -610,7 +621,7 @@ html:not([data-theme="light"]) img[src*="/Wsp_"]{filter:url(#specialInk)}
 .gd-hint{font-size:11.5px;color:var(--muted);margin-bottom:4px}
 .fl-gearimg{width:20px;height:20px;object-fit:contain;background:var(--panel2);border-radius:4px;vertical-align:middle}
 .fl-gearimg.ph{display:inline-flex;align-items:center;justify-content:center;color:var(--muted);font-size:10px}
-#flOut{overflow-x:auto}
+#flOut{overflow-x:auto;container-type:inline-size}
 .fl-table .combo{margin:0;gap:3px;flex-wrap:nowrap}
 .fl-table .sc.big{width:26px;height:26px}
 .fl-table .sc.small{width:21px;height:21px}
@@ -623,14 +634,36 @@ html:not([data-theme="light"]) img[src*="/Wsp_"]{filter:url(#specialInk)}
 .fl-table th:nth-child(7),.fl-table .fl-row td:nth-child(7){padding-inline:5px}
 .fl-table th,.fl-table [data-use2],.fl-table .fl-brand,.fl-table .fl-dk{white-space:nowrap}
 #flOut .fl-table td.num{width:auto;white-space:nowrap}
-.fl-name{display:grid;grid-template-columns:20px clamp(9em,11vw,13em) 1.4em max-content;align-items:center;column-gap:7px}
-html:lang(en) .fl-name{grid-template-columns:20px clamp(10em,13vw,15em) 3em max-content}
+.fl-name{display:grid;grid-template-columns:20px clamp(9em,11vw,13em) 1.4em max-content auto;align-items:center;column-gap:7px}
+html:lang(en) .fl-name{grid-template-columns:20px clamp(10em,13vw,15em) 3em max-content auto}
 .fl-item-name{overflow-wrap:anywhere}
 .fl-name .calc-ap{margin:0;white-space:nowrap}
 .fl-badges{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
 .fl-name .calc-rate{white-space:nowrap}
 .fl-name .fl-slots{color:#ff8086;border-color:currentColor;background:rgba(235,58,67,.09)}
 html[data-theme="light"] .fl-name .fl-slots{color:#bc252e}
+.fl-better{justify-self:end;display:inline-flex;align-items:center;white-space:nowrap;color:var(--ok);
+ border:1px solid currentColor;border-radius:999px;padding:2px 5px 2px 8px;font-size:11px}
+.fl-better .combo{gap:2px;padding:0;pointer-events:none}
+.fl-better .sc{border-width:1px}
+.fl-better .sc.big{width:23px;height:23px;border-color:var(--accent)}
+.fl-better .sc.small{width:19px;height:19px}
+.fl-needs-drink{color:var(--warn);margin-inline:4px 2px}
+.fl-alt-tip{position:fixed;z-index:1100;pointer-events:none;white-space:normal;
+ width:max-content;max-width:min(460px,calc(100vw - 16px));padding:13px 16px;
+ border:1px solid var(--border);border-radius:12px;background:var(--panel);color:var(--text);
+ box-shadow:0 7px 28px #0005;font-size:13px;font-weight:400;line-height:1.55}
+.fl-alt-tip strong{font-size:15px;color:var(--ok)}
+.fl-alt-tip p{margin:8px 0 4px}
+.fl-alt-tip ol{display:grid;grid-template-columns:auto 1fr auto 1fr auto;gap:6px 12px;
+ margin:6px 0 8px;padding:9px 0;border-block:1px solid var(--border);align-items:center}
+.fl-alt-tip li{display:contents}
+.fl-alt-tip li span{display:flex;align-items:center;gap:4px}
+.fl-alt-tip li span:first-child,.fl-alt-tip li span:nth-child(3),.fl-alt-tip small{color:var(--muted)}
+.fl-alt-tip li b{color:var(--accent);font-variant-numeric:tabular-nums}
+@container (max-width:1230px){
+ .fl-better{grid-column:2/-1;margin-top:4px}
+}
 .sw{position:relative;display:inline-block;width:40px;height:22px;flex:0 0 auto}
 .sw input{opacity:0;width:0;height:0;position:absolute}
 .sw .sl{position:absolute;inset:0;background:var(--border);border-radius:22px;transition:.18s;cursor:pointer}
@@ -711,7 +744,7 @@ html[data-theme="light"] .fl-name .fl-slots{color:#bc252e}
 html:not([data-theme="light"]) .comp-icons img{filter:url(#weaponOutline)}
 #compGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 26px;align-items:start;
   max-height:clamp(345px,60vh,820px);overflow:auto;overscroll-behavior:contain;padding:4px 9px 12px 2px}
-.comp-category h4{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:0 0 7px;border-bottom:2px solid var(--border);font-size:14px}
+.comp-category h4{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:0 0 3px;font-size:14px}
 .comp-icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(47px,1fr));gap:5px}
 .comp-icons button{display:grid;place-items:center;padding:4px;background:var(--panel2);border:1px solid transparent;border-radius:11px;aspect-ratio:1}
 .comp-icons button:hover,.comp-icons button:focus-visible{background:var(--border);border-color:var(--accent)}
@@ -721,7 +754,9 @@ html:not([data-theme="light"]) .comp-icons img{filter:url(#weaponOutline)}
 .comp-grouping #compClass{margin-left:auto;max-width:180px}
 @media(max-width:1210px){#compGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:780px){#compGrid{grid-template-columns:1fr}}
-#compSearch{width:min(320px,100%)}
+.comp-search-line{display:flex;align-items:center;gap:6px;min-height:46px;padding-right:18px}
+#compSearch{flex:1;min-width:0;width:100%;padding:8px 7px;border-color:var(--team)}
+.comp-picker [data-collapse]{margin-left:auto}
 .comp-path{display:block;width:100%;max-height:270px}
 .comp-path text{fill:var(--muted);text-anchor:middle;font-size:12px}
 #calcCompBody hr{border:0;border-top:1px solid var(--border);margin:12px 0}
@@ -744,6 +779,8 @@ html:not([data-theme="light"]) .comp-icons img{filter:url(#weaponOutline)}
 @media(max-width:1100px){.comp-slots,#compOptions{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.ba,.comp-result,.comp-slots,#compOptions{grid-template-columns:1fr}.comp-result{gap:4px}.reach{grid-template-columns:28px 94px 1fr 78px}}
 </style>
+<link rel="stylesheet" href="data/workshop.css?v=4">
+<link rel="stylesheet" href="data/build-trends.css?v=3">
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -765,32 +802,39 @@ html:not([data-theme="light"]) .comp-icons img{filter:url(#weaponOutline)}
 <div id="app">
   <aside>
     <h1>SPLATOON 3 · 装备</h1>
-    <div class="nav active" data-view="gearlib">装备库</div>
+    <div class="nav active" data-view="home">首页</div>
+    <div class="nav" data-view="gearlib">装备库</div>
+    <div class="nav group" data-group="tools"><span>配装工具</span><span class="caret">▸</span></div>
+    <div class="subnav" id="subnav-tools">
+      <div class="nav sub" data-view="calc-build">配装分析</div>
+      <div class="nav sub" data-view="calc-trends">热门配装</div>
+      <div class="nav sub" data-view="calc-object">对物分析</div>
+      <div class="nav sub" data-view="calc-comp">对枪分析</div>
+    </div>
     <div class="nav" data-view="calc-seed">种子预测</div>
     <div class="nav" data-view="library">待完成装备</div>
     <div class="nav" data-view="todo">装备制作步骤</div>
     <div class="nav" data-view="done">已完成装备</div>
-    <div class="nav group" data-group="tools"><span>配装工具</span><span class="caret">▸</span></div>
-    <div class="subnav" id="subnav-tools">
-      <div class="nav sub" data-view="calc-build">配装分析</div>
-      <div class="nav sub" data-view="calc-object">对物分析</div>
-      <div class="nav sub" data-view="calc-comp">对枪分析</div>
-    </div>
+    <div class="nav" data-view="favorites">配装收藏夹</div>
     <div class="nav" data-view="plan">备忘录</div>
     <div class="sidefoot">
       <div class="nav" data-view="settings">设置</div>
     </div>
   </aside>
   <main>
-    <section class="view active" id="view-library">
+    <section class="view active" id="view-home"></section>
+    <section class="view" id="view-favorites"></section>
+    <section class="view" id="view-library">
       <h2>待完成装备 <span class="hint" id="libCount"></span></h2>
       <div class="bar col">
-        <div class="frow">
-          <div class="grp" id="slotFilter"><label>部位</label></div>
-          <button class="ghost" id="btnLibLayout">按部位分列</button>
-          <input type="text" id="search" placeholder="搜索装备名…" style="width:180px">
-          <button class="ghost" id="btnClearFilter">清空筛选</button>
-          <button class="primary" id="btnAdd">+ 录入装备</button>
+        <div class="filter-actions">
+          <div class="frow">
+            <div class="grp" id="slotFilter"><label>部位</label></div>
+            <button class="ghost" id="btnLibLayout">按部位分列</button>
+            <input type="text" id="search" placeholder="搜索装备名…" style="width:180px">
+            <button class="ghost" id="btnClearFilter">清空筛选</button>
+            <button class="primary" id="btnAdd">+ 录入装备</button>
+          </div>
           <button class="primary" id="btnLibSummary">装备汇总</button>
         </div>
         <div class="frow fskill">
@@ -836,11 +880,13 @@ html:not([data-theme="light"]) .comp-icons img{filter:url(#weaponOutline)}
         <button class="ghost" data-seed-log aria-haspopup="dialog">种子变更记录</button>
       </div>
       <div class="bar col">
-        <div class="frow">
-          <div class="grp" id="doneSlotFilter"><label>部位</label></div>
-          <button class="ghost" id="btnDoneLayout">按部位分块</button>
-          <input type="text" id="doneSearch" placeholder="搜索装备名…" style="width:180px">
-          <button class="ghost" id="doneSearchClear">清空</button>
+        <div class="filter-actions">
+          <div class="frow">
+            <div class="grp" id="doneSlotFilter"><label>部位</label></div>
+            <button class="ghost" id="btnDoneLayout">按部位分块</button>
+            <input type="text" id="doneSearch" placeholder="搜索装备名…" style="width:180px">
+            <button class="ghost" id="doneSearchClear">清空</button>
+          </div>
           <button class="primary" id="btnSummary">装备汇总</button>
         </div>
         <div class="frow fskill">
@@ -893,29 +939,12 @@ html:not([data-theme="light"]) .comp-icons img{filter:url(#weaponOutline)}
     <section class="view" id="view-settings">
       <h2>设置</h2>
       <div class="block">
-        <h3>对局经验</h3>
+        <h3>观星数据</h3>
         <div class="bar">
-          <label>每局约</label>
-          <input type="number" id="expPerMatch" min="100" max="10000" step="50" value="1000" style="width:110px">
-          <label>经验</label>
-        </div>
-      </div>
-      <div class="block">
-        <h3>路线偏好</h3>
-        <div class="bar" style="margin-bottom:6px">
-          <label>碎片替换惩罚</label>
-          <input type="number" id="chunkPenalty" min="0" max="30" step="1" value="5" style="width:80px">
-          <span class="hint">步</span>
-        </div>
-        <div class="hint">规划路线时，一次碎片替换相当于多走这么多步。默认 5 表示：只有当用碎片能省下 5 步以上时才会选它。</div>
-      </div>
-      <div class="block">
-        <h3>主题 / Theme</h3>
-        <div class="bar">
-          <select id="themeSelect" style="min-width:150px">
-            <option value="dark">深色 / Dark</option>
-            <option value="light">亮色 / Light</option>
-          </select>
+          <button class="primary" id="btnGearImport">导入装备 JSON</button>
+          <input type="file" id="gearFile" accept=".json,application/json" hidden>
+          <button class="ghost" id="btnGearClear">清除观星数据</button>
+          <span class="hint" id="gearMsg"></span>
         </div>
       </div>
       <div class="block">
@@ -928,29 +957,54 @@ html:not([data-theme="light"]) .comp-icons img{filter:url(#weaponOutline)}
         </div>
       </div>
       <div class="block">
+        <h3>对局经验</h3>
+        <div class="bar">
+          <label for="expPerMatch">不喝饮料时，每局基础装备经验</label>
+          <input type="number" id="expPerMatch" min="100" max="10000" step="50" value="1000" style="width:110px">
+          <span class="hint">任意技能饮料生效时，装备经验按 1.5 倍估算。实际经验随对局结果变化。</span>
+        </div>
+      </div>
+      <div class="block">
+        <h3>路线偏好</h3>
+        <div class="bar" style="margin-bottom:6px">
+          <label>碎片替换惩罚</label>
+          <input type="number" id="chunkPenalty" min="0" max="30" step="1" value="5" style="width:80px">
+          <span class="hint">步</span>
+        </div>
+        <div class="hint">每消耗 10 个碎片增加的代价。默认仅首槽允许使用碎片。</div>
+      </div>
+      <div class="block">
+        <h3>主题 / Theme</h3>
+        <div class="bar">
+          <select id="themeSelect" style="min-width:150px">
+            <option value="dark">深色 / Dark</option>
+            <option value="light">亮色 / Light</option>
+          </select>
+        </div>
+      </div>
+      <div class="block">
         <h3>SeedKey（自动计算新装备种子）</h3>
         <div class="bar col">
           <div class="frow">
-            <label>UserKey</label>
-            <input type="text" id="skKey" placeholder="nxapi 导出里的 key" style="flex:1;min-width:220px;font-family:monospace">
-            <label>H</label>
-            <input type="text" id="skH" placeholder="哈希" style="width:130px;font-family:monospace">
+            <label for="skKey">UserKey</label>
+            <span class="sk-field"><input type="password" id="skKey" autocomplete="off" spellcheck="false" placeholder="nxapi 导出里的 key"></span>
+            <label for="skH">H</label>
+            <span class="sk-field sk-h"><input type="password" id="skH" autocomplete="off" spellcheck="false" placeholder="哈希"></span>
+            <button class="ghost" type="button" id="skEye" aria-label="显示 SeedKey" title="显示 SeedKey" aria-pressed="false">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3L21 21"/>
+              </svg>
+            </button>
             <button class="primary" id="skApply">计算并填充</button>
           </div>
           <div class="frow">
-            <span class="hint">种子 = murmur3(账号ID_部位_装备ID)。已有种子的装备不会被覆盖。已升级过的装备会自动向后推进匹配。</span>
+            <span class="hint">仅补全缺失的初始种子。已升级的装备可在「种子预测 → 装备种子找回」中查找当前种子。</span>
           </div>
           <div class="frow"><span id="skMsg" class="hint"></span></div>
         </div>
       </div>
       <div class="block">
-        <h3>观星数据</h3>
-        <div class="bar">
-          <button class="primary" id="btnGearImport">导入 gear json</button>
-          <input type="file" id="gearFile" accept=".json,application/json" hidden>
-          <button class="ghost" id="btnGearClear">清除观星数据</button>
-          <span class="hint" id="gearMsg"></span>
-        </div>
+        <h3>装备数量</h3>
         <div id="gearCounts" class="statrow"></div>
         <div class="hint" id="gearPlayer" style="margin-top:10px"></div>
       </div>
@@ -966,6 +1020,7 @@ html:not([data-theme="light"]) .comp-icons img{filter:url(#weaponOutline)}
       <div id="calcBuildBody"></div>
     </section>
 
+    <section class="view" id="view-calc-trends"></section>
     <section class="view" id="view-calc-comp">
       <h2>对枪分析</h2>
       <div id="calcCompBody"></div>
@@ -1057,12 +1112,12 @@ html:not([data-theme="light"]) .comp-icons img{filter:url(#weaponOutline)}
     </div>
     <div id="seedLogScroll">
       <table class="calc-table">
-        <thead><tr><th>时间</th><th>装备</th><th>操作</th><th>变更前</th><th>变更后</th></tr></thead>
+        <thead><tr><th>时间</th><th>装备</th><th>操作</th><th>变更前</th><th>变更后</th><th>还原</th></tr></thead>
         <tbody id="seedLogRows"></tbody>
       </table>
       <button class="ghost" id="seedLogMore">加载更多</button>
     </div>
-    <div class="hint">记录保存在本机，随全站备份导出。取消勾选可撤销对应的种子变更。</div>
+    <div class="hint">回到变更前会一并还原这件装备后续的种子变更。所有记录随全站备份导出。</div>
   </div>
 </dialog>
 <script src="personal/data.js" onerror="window.__noPersonalData=1"></script>
@@ -1168,13 +1223,13 @@ DONE.forEach(d => { if(!d.plan) d.plan = {main:d.main, subs:d.subs}; });
 
 /* ---------------- 状态 ---------------- */
 const S = {
-  view: (location.hash.replace('#','') || 'gearlib'),
+  view: (location.hash.replace('#','') || 'home'),
   libSlots:new Set(), libSkills:new Set(), libDrinks:new Set(), search:'', libLayout:'unified',
   todoTab:'drink', todoLayout:'unified', todoDrinks:new Set(),
   doneSlots:new Set(), doneSkills:new Set(), doneSearch:'', doneLayout:'unified', circles:[2,2,2,2],
   editing:null,   // {mode:'new'|'edit', gear, targetList}
 };
-if(!['gearlib','library','todo','plan','done'].includes(S.view)) S.view = 'gearlib';
+if(!['home','favorites','gearlib','library','todo','plan','done'].includes(S.view)) S.view = 'home';
 /* 支持 ?layout=columns&drink=MainInk_Save 直接进入某种视图，便于分享和调试 */
 try{
   var _q = new URLSearchParams(location.search);
@@ -1237,7 +1292,7 @@ function T(zh) { return (window.I18N && I18N.lang !== 'zh') ? I18N.t(zh) : zh; }
 function stepBody(s){
   switch(s.t){
     case 'seed': return `${T('更新')} <b>${s.x||0}</b> ${T('次种子')}`;
-    case 'level': return `${s.d ? skillImg(s.d) + '<span> ' + T('饮料') + ' </span>' : ''}<span>${T('升级到')}</span> <b>${s.x||1}</b> <span>${T('级')}</span>`;
+    case 'level': return `${s.d ? skillImg(s.d) + '<span> ' + T('饮料') + ' </span>' : ''}<span>${T('练至即将升到')}</span> <b>${s.x||1}</b> <span>${T('级')}</span>`;
     case 'drink': return `${skillImg(s.d)}<span> ${T('饮料 →')}</span>${skillImg(s.g)}`;
     case 'chunk': return `${skillImg(s.g)}<span> ${T('碎片 →')}</span>${skillImg(s.g)}`;
     case 'chunk_replace': return `${skillImg(s.g)}<span> ${T('替换 →')}</span>${skillImg(s.r)}`;
@@ -1326,14 +1381,18 @@ function drinkGroup(steps){
   const drinks = stepDrinks(steps);
   return drinks.length > 1 ? 'multi' : drinks[0] || 'none';
 }
+function hasPlainRoll(g){
+  return g.steps.some(s=>s.t==='no_drink' || (s.t==='level' && !s.d));
+}
 function matchesDrink(g, selected){
-  return !selected.size || selected.has(g.drink) ||
+  return !selected.size || selected.has(g.drink) || (selected.has('none') && hasPlainRoll(g)) ||
     (g.drink === 'multi' && stepDrinks(g.steps).some(d => selected.has(d)));
 }
 function renderDrinkFilter(el, selected, attr){
   el.querySelectorAll('.chip').forEach(c => c.remove());
   const kinds = new Set(GEARS.map(g => g.drink));
   GEARS.forEach(g => stepDrinks(g.steps).forEach(d => kinds.add(d)));
+  if(GEARS.some(hasPlainRoll))kinds.add('none');
   // 最后一件完成后，仍可取消选中的筛选项。
   selected.forEach(d => kinds.add(d));
   kinds.forEach(d => el.insertAdjacentHTML('beforeend',
@@ -1353,7 +1412,7 @@ function renderLib(){
   const list = libFiltered();
   $('#libCount').textContent = (window.I18N && I18N.lang !== 'zh')
     ? `${GEARS.length} items` : `共 ${GEARS.length} 件`;
-  const drinks = S.libDrinks.size ? S.libDrinks : new Set(list.map(g => g.drink));
+  const drinks = S.libDrinks;
   renderMatchStats($('#libStats'), list, S.libLayout, drinks);
   const grid = $('#libGrid');
   if(!list.length){ grid.innerHTML = '<div class="emptyhint">没有符合条件的装备</div>'; return; }
@@ -1503,11 +1562,40 @@ function expPerMatch(){
   try { v = parseInt(localStorage.getItem('splat3_exp_per_match') || '1000', 10); } catch (e) {}
   return (isFinite(v) && v >= 100) ? v : 1000;
 }
-function levelBattles(x){
-  // 0→1 需 2000 经验、1→2 累计 8000、2→3 累计 14000；按每局经验折算成局数（向上取整）
-  var need = ({ 1: 2000, 2: 8000, 3: 14000 })[x] || 0;
-  if (!need) return 0;
-  return Math.ceil(need / expPerMatch());
+// 按制作顺序估算，然后按饮料分组。练级只统计触发升级前的准备局。
+function estimateBattles(g,item) {
+  const counts=new Map();
+  const steps=g.steps || [];
+  const fillsSlot=s=>['drink','no_drink','chunk'].includes(s.t);
+  const draws=steps.filter(fillsSlot);
+  const current=(item?.subs||[]).filter(Boolean).length;
+  const completed=draws.filter(s=>s.ok).length;
+  // 自动规划默认空槽。已勾选的槽与新快照相符时，可继续使用该槽后的经验。
+  const fresh=g.freshStart || (draws.length<=3 && draws.length-completed+current>3);
+  let filled=fresh ? 0 : Math.max(0,current-completed);
+  const preAdvance=steps.some(s=>s.t==='seed' && s.x>0 && !s.ok);
+  const imported=!preAdvance && (!fresh || current===completed) ? item?.exp || 0 : 0;
+  const mult=[1,1,1,1.03,1.06,1.1][item?.rarity] || 1;
+  const base=expPerMatch();
+  const xp=st=>Math.max(1,Math.floor(base*mult*(st.d && st.t!=='no_drink'?1.5:1)));
+  const need=()=>GEAR_DATA.threshold(item||g,filled);
+  let exp=filled===current ? imported : 0;
+  for(const st of steps){
+    if(st.t==='level'){
+      if(st.x && st.x!==filled+1){
+        filled=st.x-1;
+        exp=filled===current ? imported : 0;
+      }
+      const n=Math.max(0,Math.ceil((need()-exp)/xp(st))-1);
+      if(!st.ok && n)counts.set(st,n);
+      exp+=n*xp(st);
+    }else if(fillsSlot(st)){
+      if(!st.ok && st.t!=='chunk')counts.set(st,Math.max(1,Math.ceil((need()-exp)/xp(st))));
+      filled++;
+      exp=st.ok && filled===current ? imported : 0;
+    }
+  }
+  return counts;
 }
 /* 同一步内多个装备的操作类型优先级：种子 → 碎片获得 → 碎片替换 → 升级 → 不喝饮料 → 喝饮料 → 其他 */
 const STEP_PRIORITY = { seed:0, chunk:1, chunk_replace:2, level:3, no_drink:4, drink:5, other:6 };
@@ -1539,15 +1627,18 @@ function renderMatchStats(box, gears, layout, selected){
   if(layout !== 'columns' || selected.size !== 1) return;
   const [drink] = selected;
   var bySlot = { '头': { total: 0, items: [] }, '身': { total: 0, items: [] }, '脚': { total: 0, items: [] } };
+  const db=window.GEAR_DATA?.load();
+  if(!db) return;
   for(const g of gears){
+    const key=({'头':'head','身':'clothes','脚':'shoes'})[g.slot]+':'+g.name;
+    const counts=estimateBattles(g,db.gear[key]);
     const slot = bySlot[g.slot];
     if(!slot) continue;
     for(const st of g.steps){
       if(stepDone(st)) continue;
       const ticket = st.t === 'no_drink' ? 'none' : st.d || 'none';
       if(drink === 'multi' ? ticket === 'none' : ticket !== drink) continue;
-      const n = st.t === 'level' ? levelBattles(st.x)
-        : (st.t === 'drink' || st.t === 'no_drink') ? 1 : 0;
+      const n = counts.get(st);
       if(n){
         slot.total += n;
         slot.items.push({g, s:st, n});
@@ -2633,21 +2724,27 @@ if(location.hash === '#add') setTimeout(openPicker, 150);
 <script src="data/analyzer.js?v=2"></script>
 <script src="personal/baked-gear.js" onerror="window.__noBakedGear=1"></script>
 <script src="personal/baked-seed-db.js" onerror="window.__noBakedSeed=1"></script>
-<script src="data/gear-data.js?v=5"></script>
+<script src="personal/gear-exp.js" onerror="window.__noLocalExp=1"></script>
+<script src="data/gear-data.js?v=7"></script>
 <script>try{window.GEAR_DATA&&GEAR_DATA.ensureBaked();}catch(e){}</script>
 <script src="personal/seedkey.js" onerror="window.__noSeedKey=1"></script>
 <script src="data/seedkey.js"></script>
 <script src="data/skill-picker.js?v=1"></script>
 <script src="data/summary-custom.js?v=1"></script>
 <script src="data/summary.js?v=1"></script>
-<script src="data/calc.js?v=24"></script>
-<script src="data/seed-sync.js?v=4"></script>
-<script src="data/composition.js?v=2"></script>
-<script src="data/settings.js?v=5"></script>
+<script src="data/calc.js?v=34"></script>
+<script src="data/sendou-builds.js?v=20261222-all"></script>
+<script src="data/build-trends.js?v=3"></script>
+<script src="data/seed-sync.js?v=6"></script>
+<script src="data/composition.js?v=4"></script>
+<script src="data/settings.js?v=8"></script>
 <script src="data/collection.js?v=1"></script>
-<script src="data/gearlib.js?v=8"></script>
-<script src="data/seed-extra.js?v=13"></script>
-<script src="data/i18n.js?v=9"></script>
+<script src="data/gearlib.js?v=10"></script>
+<script src="data/seed-extra.js?v=15"></script>
+<script src="data/recovery.js?v=2"></script>
+<script src="data/auto-build.js?v=2"></script>
+<script src="data/favorites.js?v=3"></script>
+<script src="data/i18n.js?v=14"></script>
 <script>
 (function(){
   if (!window.I18N) return;

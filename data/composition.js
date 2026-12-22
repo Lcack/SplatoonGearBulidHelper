@@ -18,11 +18,6 @@
   const state={editing:slots.every(id=>id==null)?0:-1,query:'',cat:'',group:'MAIN',def:0,res:0,single:false,limit:10};
   const excluded=new Set();
   const variants=slots.map(()=>new Set());
-  const roles={
-    LETHAL:'致命炸弹',CHIP:'补伤',TURF:'涂地',COVER:'掩护',MOBILITY:'机动',HOMING:'追踪',
-    MARKING:'索敌',AREA_DENIAL:'封锁',RANGED:'远程',TEAM_SHIELD:'防护',DIVE:'突进',
-    LOCK_ON:'锁定',AREA_CONTROL:'控场',BRAWL:'近战',TEAM_BUFF:'团队增益',DECOY:'诱饵'
-  };
   const modes={ground:'地面',jump:'跳跃',charged:'蓄满',tap:'点射',standard:'常态',turret:'滑行后',
     vertical:'竖向',horizontal:'横向',hold:'持续',long:'长射程',short:'短射程',partialCharge:'部分蓄力'};
   const mode=k=>k?tr(modes[k],k):tr('常态','Default');
@@ -34,10 +29,6 @@
       :assetUrl('weapon',(sub?'Wsb_'+w.sub.key:'Wsp_'+w.special.key)+'00.png');
     const title=main?name(w):sub?I18N.subWeapon(w.sub.key)||w.sub.name:I18N.specialWeapon(w.special.key)||w.special.name;
     return '<img class="wico" width="'+size+'" height="'+size+'" src="'+path+'" '+(tooltip?'title="'+esc(title)+'" ':'')+'alt="'+esc(title)+'">';
-  }
-  function role(w,sub){
-    const code=sub?data.subRoles[kit(w).sub]:data.specialRoles[kit(w).sp];
-    return tr(roles[code],code.toLowerCase().replaceAll('_',' '));
   }
   function optionsFor(w,i,ap){
     return kit(w).sources.map(s=>({
@@ -88,7 +79,7 @@
     if(missing<=0||missing>get('enemyInkDamageLimit'))return null;
     return Math.ceil(get('framesBeforeTakingDamageInEnemyInk')+missing/(get('damageTakenInEnemyInkPerSecond')/60));
   }
-  const classOrder=['Shooter','Blaster','Roller','Brush','Charger','Slosher','Spinner','Maneuver','Shelter','Stringer','Saber'];
+  const classOrder=CALC.weaponClasses;
   const groupModes={MAIN:'主要武器',SUB:'次要武器',SPECIAL:'特殊武器'};
   function categories(){
     const groups=new Map();
@@ -127,7 +118,6 @@
   function picker(){
     if(state.editing<0)return '';
     return '<div class="bar comp-picker"><div class="frow"><b>'+tr('选择武器','Choose weapon')+' · '+(state.editing+1)+'</b>'+
-      '<input id="compSearch" type="text" style="margin-left:auto" placeholder="'+tr('搜索主武器、副武器或大招','Search kits')+'" value="'+esc(state.query)+'">'+
       '<button class="ghost" data-collapse>'+tr('收起','Close')+'</button></div>'+
       '<div class="frow comp-grouping"><span class="hint">'+tr('分组方式','Group by')+'</span>'+
       Object.entries(groupModes).map(([k,title])=>'<label><input type="radio" name="compGrouping" value="'+k+'" '+
@@ -137,11 +127,15 @@
   }
   function slotHtml(id,i){
     const w=weapons.get(id);
+    const search=tr('搜索主武器、副武器或大招','Search kits');
     return '<div class="comp-slot '+(i===state.editing?'selected':'')+'" style="--team:'+colors[i]+'">'+
-      '<button data-position="'+i+'"><span class="comp-index">'+(i+1)+'</span>'+
-      (w?icon(w,'MAIN',44)+'<b>'+esc(name(w))+'</b>':'<b>＋ '+tr('选择武器','Add weapon')+'</b>')+'</button>'+
+      (i===state.editing?
+        '<label class="comp-search-line"><span class="comp-index">'+(i+1)+'</span><input id="compSearch" type="search" autocomplete="off" aria-controls="compGrid" aria-label="'+search+
+        '" placeholder="'+esc(w?name(w):search)+'" value="'+esc(state.query)+'"></label>':
+        '<button data-position="'+i+'"><span class="comp-index">'+(i+1)+'</span>'+
+        (w?icon(w,'MAIN',44)+'<b>'+esc(name(w))+'</b>':'<b>＋ '+tr('选择武器','Add weapon')+'</b>')+'</button>')+
       (w?'<button class="comp-remove" data-remove="'+i+'" aria-label="'+tr('移除','Remove')+'">×</button>'+
-        '<div>'+icon(w,'SUB',22)+role(w,true)+icon(w,'SPECIAL',22)+role(w,false)+'</div>':'')+'</div>';
+        '<div>'+icon(w,'SUB',22)+icon(w,'SPECIAL',22)+'</div>':'')+'</div>';
   }
   function chart(entries){
     const show=entries.flatMap(({w,i})=>kit(w).ranges.filter(r=>variants[i].size?variants[i].has(r.key):r.isDefault)
@@ -230,7 +224,8 @@
     if(entries.length)updateCombos();
   }
   function changeSlot(i,id){
-    const scroll=$('#compGrid')?.scrollTop||0;
+    const scroll=state.query?0:$('#compGrid')?.scrollTop||0;
+    state.query='';
     slots[i]=id;
     variants[i].clear();
     excluded.clear();
@@ -245,8 +240,8 @@
     const d=b.dataset;
     if('weapon'in d)return changeSlot(state.editing,+d.weapon);
     if('remove'in d)return changeSlot(+d.remove,null);
-    if('position'in d)state.editing=+d.position;
-    else if('collapse'in d)state.editing=-1;
+    if('position'in d){state.editing=+d.position;state.query='';}
+    else if('collapse'in d){state.editing=-1;state.query='';}
     else if('clear'in d){slots.fill(null);variants.forEach(s=>s.clear());state.query=state.cat='';return changeSlot(0,null);}
     else if('variant'in d){
       const selected=variants[+d.variant];
@@ -255,6 +250,17 @@
     }else if('more'in d){state.limit=50;updateCombos();return;}
     else return;
     render();
+    if('position'in d)$('#compSearch').focus({preventScroll:true});
+  };
+  root.onkeydown=e=>{
+    if(e.target.id!=='compSearch'||e.isComposing)return;
+    if(e.key==='Escape'){
+      e.preventDefault();
+      const i=state.editing;
+      root.querySelector('[data-collapse]').click();
+      root.querySelector('[data-position="'+i+'"]').focus({preventScroll:true});
+    }
+    if(e.key==='Enter')root.querySelector('#compGrid [data-weapon]')?.click();
   };
   root.oninput=e=>{
     const t=e.target;

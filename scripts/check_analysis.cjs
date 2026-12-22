@@ -74,6 +74,23 @@ async function check(page){
   assert.deepEqual(await canopies.allInnerTexts(),['24式可替换伞 · 伞面','24式可替换伞 · 伞面发射后']);
   assert.equal(await page.locator('#coWeapon [data-id="6030"]').count(),1);
   assert.equal(await page.locator('#coWeapon [data-id="6031"]').count(),1);
+  const original=await page.getAttribute('#coWeapon','data-value');
+  const before=await page.locator('#coWeapon .wsel-btn').boundingBox();
+  await click('#coWeapon .wsel-btn');
+  const search=page.locator('#coWeapon .wsel-query');
+  assert.deepEqual(await search.boundingBox(),before);
+  assert.equal(await page.locator('#coWeapon .wsel-heading img').count(),11);
+  await page.locator('#coWeapon .wsel-heading img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode())));
+  await search.fill('找不到的武器');
+  assert.equal(await page.locator('#coWeapon .wsel-heading:visible').count(),0);
+  await search.press('Escape');
+  assert.equal(await page.getAttribute('#coWeapon','data-value'),original);
+  await click('#coWeapon .wsel-btn');
+  await search.fill('广域标记枪');
+  assert.equal(await page.locator('#coWeapon .wsel-heading:visible').count(),1);
+  await search.press('ArrowDown');
+  await search.press('Enter');
+  assert.equal(await page.getAttribute('#coWeapon','data-value'),'0');
   const result=await page.evaluate(async()=>{
     let n=0;
     const icons=new Set();
@@ -124,6 +141,9 @@ async function check(page){
   assert.equal(await page.locator('#compGrid [data-weapon="210"]').count(),1);
   await page.fill('#compSearch','');
   await click('#compGrid [data-weapon="260"]');
+  const kitInfo=page.locator('.comp-slot').first().locator(':scope > div');
+  assert.equal(await kitInfo.locator('img[title]').count(),2);
+  assert.equal((await kitInfo.innerText()).trim(),'');
   assert.equal(await page.locator('.blast-zone').count(),1);
   await click('[data-key=jump]');
   const radii=await page.locator('.blast-zone').evaluateAll(circles=>circles.map(c=>+c.getAttribute('r')));
@@ -142,6 +162,13 @@ async function check(page){
   await click('#compSingle');
   await click('#calcCompBody summary');
   await click('[data-damage]');
+  await click('[data-position="3"]');
+  assert.equal(await page.locator('.comp-slot.selected #compSearch:focus').count(),1);
+  assert.equal(await page.locator('.comp-picker input[type=search]').count(),0);
+  await page.fill('#compSearch','广域标记枪');
+  assert.equal(await page.locator('#compGrid .comp-category').count(),1);
+  await page.press('#compSearch','Escape');
+  assert.equal(await page.locator('#compGrid').count(),0);
   await click('[data-position="3"]');
   await click('#compGrid [data-weapon="40"]');
   await page.reload();

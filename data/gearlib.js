@@ -58,6 +58,15 @@
     });
   }
 
+  function progress(g,filled) {
+    const max=D.threshold(g,filled);
+    const known=Number.isFinite(g.exp) && g.exp>=0 && g.exp<=max;
+    const label=(known?g.exp:'—')+'/'+max;
+    const title=known ? '导入时的经验 · 还差 '+(max-g.exp)+' EXP' : '暂无经验数据，请从设置导入含经验的 gear JSON';
+    return '<div class="gear-xp '+g.slot+'" title="'+title+'" aria-label="'+title+'" style="--xp:'+
+      (known?100*g.exp/max:0)+'%"><span>'+label+'</span></div>';
+  }
+
   function render() {
     var grid = $('#glGrid');
     if (!grid) return;
@@ -104,6 +113,7 @@
         (allUnknown ? ' · <span class="gl-new">' + (en ? 'New' : '新装备') + '</span>' : ' · ' + known + '/3') +
         '</div></div></div>' +
         '<div class="gl-slots">' + skillCir(g.main, true) + subsHtml + '</div>' +
+        progress(g,known) +
         '<div class="gl-foot">' +
         '<span class="hint">种子</span>' +
         '<span class="gl-seedval mono">' + (g.seed != null ? '0x' + g.seed.toString(16) : '未设置') + '</span>' +
@@ -134,7 +144,7 @@
 
     var imgFile = GEAR_IMG[g.slot + ':' + g.name];
     var known = (g.subs || []).filter(Boolean).length;
-    var isNew = known === 0;
+    var isNew = known === 0 && !(g.seed == null && D.restoredEmptySeeds(db).has(key));
     var sk = null;
     try { sk = JSON.parse(localStorage.getItem('splat3_seedkey') || 'null'); } catch (e) {}
 
@@ -315,7 +325,7 @@
     render();
   }
 
-  window.GEARLIB = { render: render };
+  window.GEARLIB = { render: render, refreshDialog: openGearDialog };
   if (window.CALC) window.CALC.register('gearlib', render);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
   else bind();

@@ -53,6 +53,7 @@
           subs: powers.map(function (p) {
             return p && p.gearPowerId !== -1 ? skillIdByName(p.name) : null;
           }),
+          exp: Number.isFinite(n.stats?.exp) ? n.stats.exp : null,
           rarity: n.rarity,
           seed: null
         });
@@ -101,7 +102,14 @@
         old.main = g.main || old.main;
         old.mainName = g.mainName || old.mainName;
         if (g.subSlots != null) old.subSlots = g.subSlots;
-        if (newKnown >= oldKnown) old.subs = g.subs;
+        if (g.gearId != null) old.gearId = g.gearId;
+        if (g.rarity != null) old.rarity = g.rarity;
+        // 有经验时同步整份槽位快照，包括清洗后变少的技能。
+        if (g.exp != null || newKnown >= oldKnown) {
+          old.subs = g.subs;
+          old.exp = g.exp ?? null;
+          delete old.expAt;
+        }
         if (old.seed == null && g.seed != null) old.seed = g.seed;
         old.lastImport = parsed.ts;
         updated++;
@@ -173,7 +181,7 @@
       if (s.seed) { g.seed = s.seed; filled++; } else { zero++; }
       if (s.skills && s.skills.filter(Boolean).length) {
         var cur = (g.subs || []).filter(Boolean).length;
-        if (cur === 0) {
+        if (cur === 0 && g.exp == null) {
           if (g.subSlots == null && g.subs?.length) g.subSlots = g.subs.length;
           g.subs = s.skills;
           skills++;
@@ -184,17 +192,31 @@
   }
 
 
+  // 用户撤回首次录入后保留空种子，仍允许明确选择重新计算。
+  function restoredEmptySeeds(db) {
+    const keys = new Set();
+    for (const row of db.seedHistory || []) {
+      if (row.kind === 'restore' && row.after === null) keys.add(row.key);
+      else keys.delete(row.key);
+    }
+    return keys;
+  }
+
   // 首次打开时把内置的装备清单和种子写进本地存储
   function ensureBaked() {
     try {
       var db = load();
       var keys = Object.keys(db.gear || {});
       var hasSeed = keys.some(function (k) { return db.gear[k] && db.gear[k].seed; });
-      // 已经有装备且有种子，不需要处理
-      if (keys.length && hasSeed) return;
+      // 撤销首次录入后，即使库里已没有有效种子，也不能再用内置值覆盖。
+      if (keys.length && (hasSeed || restoredEmptySeeds(db).size)) {
+        if(backfillExp(db)) save(db);
+        return;
+      }
       if (!keys.length) {
         if (!window.BAKED_GEAR) return;
         db = merge(empty(), parse(window.BAKED_GEAR)).db;
+        backfillExp(db);
       }
       if (window.BAKED_SEED_DB) {
         try { mergeSeeds(db, parseSeedDb(window.BAKED_SEED_DB)); } catch (e) {}
@@ -205,7 +227,28 @@
     }
   }
 
+  const isFest = g => g?.main==='ExSkillDouble' || g?.plan?.main==='ExSkillDouble';
+  function threshold(g,filled) {
+    return isFest(g) ? 7500 : filled>=(g?.subSlots ?? 3) ? 28000 : [2000,8000,14000][filled] || 28000;
+  }
+  // 仅补足同一玩家、同装备、相同槽位状态的缺失经验，不改写种子。
+  function backfillExp(db) {
+    const source=window.LOCAL_GEAR_EXP, baked=window.BAKED_GEAR;
+    if(!source || !baked || source.h!==baked.h || !db.playerId ||
+       decodeUid(baked.key,baked.h)!==db.playerId)return false;
+    let changed=false;
+    for(const item of Object.values(db.gear)) {
+      if(item.exp!=null || item.lastImport>source.timestamp)continue;
+      const record=source.values[item.slot+':'+item.gearId];
+      if(!record || JSON.stringify(record[1].map(skillIdByName))!==JSON.stringify(item.subs))continue;
+      item.exp=record[0];
+      item.expAt=source.timestamp;
+      changed=true;
+    }
+    return changed;
+  }
   window.GEAR_DATA = {
+    isFest,threshold,
     KEY: KEY,
     parse: parse,
     load: load,
@@ -219,6 +262,7 @@
     decodeUid: decodeUid,
     parseSeedDb: parseSeedDb,
     mergeSeeds: mergeSeeds,
+    restoredEmptySeeds: restoredEmptySeeds,
     ensureBaked: ensureBaked
   };
 })();

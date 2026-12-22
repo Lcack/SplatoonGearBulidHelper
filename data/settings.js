@@ -8,17 +8,18 @@
 
   /* ---- SeedKey ---- */
   /* 用 SeedKey 给库里所有「还没有种子」的装备算初始种子。key/h 只留在本机 localStorage。 */
-  function fillSeedsFromKey(key, h, label) {
+  function fillSeedsFromKey(key, h, label, automatic) {
     var msg = $('#skMsg');
     if (!window.SEEDKEY) return { ok: false, reason: 'seedkey 模块未加载' };
     var id = SEEDKEY.decode(key, h);
     if (!id) return { ok: false, reason: 'UserKey 与 H 不匹配（校验失败）' };
     var db = D.load();
+    var keepEmpty = automatic && D.restoredEmptySeeds(db);
     var changed = 0, skipped = 0, missing = 0;
     Object.keys(db.gear).forEach(function (k) {
       var g = db.gear[k];
       if (!g || !g.gearId) { missing++; return; }
-      if (g.seed) { skipped++; return; }
+      if (g.seed || (keepEmpty && keepEmpty.has(k))) { skipped++; return; }
       g.seed = SEEDKEY.derive(id, g.slot, g.gearId);
       changed++;
     });
@@ -76,6 +77,7 @@
         return;
       }
       var parsed = D.parse(json);
+      obscure();
       var res = D.merge(D.load(), parsed);
       D.save(res.db);
       msg.className = 'hint';
@@ -91,7 +93,7 @@
         if (skId) {
           if ($('#skKey')) $('#skKey').value = skKey;
           if ($('#skH')) $('#skH').value = skH;
-          var r2 = fillSeedsFromKey(skKey, skH, '已从 gear json 读取 SeedKey');
+          var r2 = fillSeedsFromKey(skKey, skH, '已从 gear json 读取 SeedKey', true);
           if (r2.ok) {
             seedNote = ' · SeedKey 已保存，自动填充 ' + r2.filled + ' 件种子' +
               (r2.skipped ? '（跳过已有 ' + r2.skipped + ' 件）' : '');
@@ -130,7 +132,7 @@
     var player = $('#gearPlayer');
     if (player) {
       player.innerHTML = db.playerId
-        ? '玩家 ID：<b class="mono">' + db.playerId + '</b> · 最近导入 ' +
+        ? '玩家 ID：<b class="mono">' + ($('#skEye').getAttribute('aria-pressed')==='true'?esc(db.playerId):'********') + '</b> · 最近导入 ' +
           (db.lastImport ? new Date(db.lastImport * 1000).toLocaleString('zh-CN') : '—') +
           '<br><span class="hint">这个 ID 来自 JSON 的 key 字段（NPLN 用户 ID），JSON 本身不含装备种子。</span>'
         : '还没有导入观星数据。在 nxapi 里用 <code>splatoon3-seed</code> 生成 json，然后在这里导入。';
@@ -194,12 +196,29 @@
     });
   })();
 
+  const eye=$('#skEye');
+  function setVisible(show) {
+    for(const field of [$('#skKey'),$('#skH')])field.type=show?'text':'password';
+    const label=show?'隐藏 SeedKey':'显示 SeedKey';
+    eye.setAttribute('aria-pressed',String(show));
+    eye.title=T(label);
+    eye.setAttribute('aria-label',eye.title);
+    render();
+  }
+  eye.onclick=()=>setVisible(eye.getAttribute('aria-pressed')!=='true');
+  function obscure(){
+    if(eye.getAttribute('aria-pressed')==='true')setVisible(false);
+  }
+  document.addEventListener('click',e=>{if(e.target.closest('.nav[data-view]'))obscure();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)obscure();});
+  window.addEventListener('pagehide',obscure);
+  window.addEventListener('hashchange',obscure);
   var skBtn = $('#skApply');
   if (skBtn) {
     skBtn.addEventListener('click', applySeedKey);
     try {
       var saved = JSON.parse(localStorage.getItem('splat3_seedkey') || 'null');
-      var boot = window.__SEEDKEY || saved;
+      var boot = saved || window.__SEEDKEY;
       if (boot && boot.key) {
         $('#skKey').value = boot.key;
         $('#skH').value = boot.h;
@@ -208,15 +227,12 @@
   }
   if (window.GEARLIB) window.GEARLIB.render();
 
-  /* 启动时若 personal/seedkey.js 提供了 SeedKey，自动补齐空缺的种子 */
+  // 优先使用导入或手动设置的玩家资料，避免重启覆盖找回功能所需的起点。
   try {
-    var bootKey = window.__SEEDKEY || (function () {
-      var saved = JSON.parse(localStorage.getItem('splat3_seedkey') || 'null');
-      return saved && saved.key && saved.h ? saved : null;
-    })();
+    var bootKey = JSON.parse(localStorage.getItem('splat3_seedkey') || 'null') || window.__SEEDKEY;
     if (bootKey && window.SEEDKEY) {
       fillSeedsFromKey(bootKey.key, bootKey.h,
-        (window.I18N && I18N.lang !== 'zh') ? 'Auto-filled from local SeedKey' : '已从本机 SeedKey 自动填充');
+        (window.I18N && I18N.lang !== 'zh') ? 'Auto-filled from local SeedKey' : '已从本机 SeedKey 自动填充', true);
     }
   } catch (e) {}
 })();

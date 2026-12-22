@@ -35,10 +35,10 @@
       hit:roll.viaDrink, skill:roll.skill};
   }
 
-  function write(db, keys) {
+  function write(db, keys, restored=false) {
     D.save(db);
     // 预测页面缓存失败不应回滚已经写入的装备和进度。
-    try { CALC.seedsChanged(db,keys); }
+    try { CALC.seedsChanged(db,keys,restored); }
     catch (e) { console.warn('预测缓存未更新',e); }
   }
 
@@ -54,15 +54,32 @@
       (db.seedHistory ||= []).push({key,time,kind,before,after});
       keys.add(key);
     }
-    if (keys.size) write(db,keys);
+    if (keys.size) write(db,keys,kind==='recover');
     else D.save(db);
+  }
+
+  // 记录只追加。还原指向目标行之前的状态，跳过的区间只对这件装备生效。
+  // 还原一条还原记录时，原先的分支也能重新生效。
+  function branch(history, key, end=history.length) {
+    const rows = [];
+    for (let i=end-1; i>=0; i--) {
+      const row = history[i];
+      if (row.key !== key) continue;
+      if (row.kind !== 'restore') rows.push(row);
+      else {
+        if (!Number.isInteger(row.target) || row.target<0 || row.target>=i ||
+            history[row.target].key!==key || history[row.target].before!==row.after)
+          throw Error(tr('历史记录不完整，无法还原','Incomplete history. Cannot restore.'));
+        i = row.target;
+      }
+    }
+    return rows.reverse();
   }
 
   function undo(history, key, item, id) {
     const active = new Map();
     let base, latest;
-    for (const row of history) {
-      if (row.key !== key) continue;
+    for (const row of branch(history,key)) {
       if (row.kind === 'apply') {
         if (!active.size) base = row.before;
         active.set(row.id,row);
@@ -100,8 +117,10 @@
       if (step.t === 'drink') row.drink = step.d || 'Unknown';
       if (step.t === 'seed') row.count = step.x;
       Object.assign(row,advance(item.seed,item.brand,row));
+      if (step.seedTrack) row.track = step.seedTrack;
       step.seedSync = id;
     } else {
+      step.seedTrack ||= id;
       const result = undo(history,key,item,id);
       if (!result) return {message:tr('种子已另行修改或记录缺失，仅撤销进度，保留当前种子',
         'Seed changed separately or history missing. Only progress reverted.')};
@@ -112,13 +131,35 @@
     return {key,message:describe(row)+' · '+hex(row.before)+' → '+hex(row.after)};
   }
 
+  // 进度与装备库分别保存。第二次写入失败时还原第一份。
+  function commit(db, key, gears, dones, restored=false) {
+    const oldGears = GEARS, oldDone = DONE;
+    const previous = localStorage.getItem(STORE_KEY);
+    let saved = false;
+    try {
+      if (gears !== GEARS || dones !== DONE) {
+        GEARS = gears;
+        DONE = dones;
+        if (!saveStore()) throw Error(tr('进度保存失败，请检查本地存储空间','Unable to save progress. Check browser storage.'));
+        saved = true;
+      }
+      if (key) write(db,new Set([key]),restored);
+    } catch (e) {
+      GEARS = oldGears;
+      DONE = oldDone;
+      if (saved) {
+        if (previous == null) localStorage.removeItem(STORE_KEY);
+        else localStorage.setItem(STORE_KEY,previous);
+      }
+      throw e;
+    }
+  }
+
   function toggle(gear, index, checked, reopen=false) {
     const current = gear.steps[index];
     if (!current || !!current.ok === checked) return;
-    const oldGears = GEARS, oldDone = DONE;
-    let saved = false, previous, result;
+    let result;
     try {
-      previous = localStorage.getItem(STORE_KEY);
       const db = D.load();
       const step = {...current,ok:checked?1:0};
       const next = {...gear,steps:gear.steps.slice()};
@@ -127,26 +168,14 @@
       if (reopen) {
         delete next.finishIndex;
         next._k = 'reopen_'+uid();
-        DONE = DONE.filter(d=>d!==gear);
-        GEARS = [next,...GEARS];
+        commit(db,result.key,[next,...GEARS],DONE.filter(d=>d!==gear));
       } else if (allDone(next)) {
-        GEARS = GEARS.filter(g=>g!==gear);
-        DONE = [{...next,finishIndex:index,main:next.plan?.main||'',subs:next.plan?.subs||[],
-          _k:'done_'+uid()},...DONE];
+        commit(db,result.key,GEARS.filter(g=>g!==gear),[{...next,finishIndex:index,
+          main:next.plan?.main||'',subs:next.plan?.subs||[],_k:'done_'+uid()},...DONE]);
       } else {
-        GEARS = GEARS.map(g=>g===gear?next:g);
+        commit(db,result.key,GEARS.map(g=>g===gear?next:g),DONE);
       }
-      // 进度与装备库分别保存。第二次写入失败时还原第一份，避免留下半次勾选。
-      if (!saveStore()) throw Error(tr('进度保存失败，请检查本地存储空间','Unable to save progress. Check browser storage.'));
-      saved = true;
-      if (result.key) write(db,new Set([result.key]));
     } catch (e) {
-      GEARS = oldGears;
-      DONE = oldDone;
-      if (saved) {
-        if (previous == null) localStorage.removeItem(STORE_KEY);
-        else localStorage.setItem(STORE_KEY,previous);
-      }
       render();
       alert(tr('操作未保存，','Could not save. ')+e.message);
       return;
@@ -157,6 +186,7 @@
 
   function describe(row) {
     const sources = {
+      restore:tr('历史还原','History restore'), recover:tr('找回种子','Recovered seed'),
       predict:tr('预测页保存','Saved prediction'), manual:tr('手动修改','Manual edit'),
       rewind:tr('预测页回退','Rolled back in predictor'),
       derive:tr('补全初始种子','Initial seed'), import:tr('导入种子库','Seed import')
@@ -174,13 +204,130 @@
   const dialog = $('#seedHistory');
   const search = $('#seedLogSearch');
   let limit = 60, focusedKey = null, currentKey = null;
+  let displayed, progressSnapshot;
+
+  // 手动改种不会取消制作勾选。比较两段历史中仍被勾选的步骤，只改动有差异的部分。
+  function checkedSteps(rows) {
+    const active = new Map();
+    for (const r of rows) {
+      if (r.kind==='apply') active.set(r.id,r);
+      if (r.kind==='undo') active.delete(r.id);
+    }
+    return active;
+  }
+  function restoredProgress(db, key, target) {
+    const before = checkedSteps(branch(db.seedHistory,key));
+    const after = checkedSteps(branch(db.seedHistory,key,target));
+    const changes = new Map(), notes = [];
+    const plans = [...GEARS,...DONE].filter(g=>g.steps?.length && findKey(db,g)===key);
+    let missing = 0;
+    function update(g, i, step, checked) {
+      if (!changes.has(g)) changes.set(g,{...g,steps:g.steps.slice()});
+      const next = changes.get(g);
+      next.steps[i] = step;
+      if (checked) next.finishIndex = i;
+      notes.push(tr((checked?'勾选':'取消勾选')+'第 '+(i+1)+' 步',
+        (checked?'Check':'Uncheck')+' step '+(i+1)));
+    }
+    for (const [id,r] of before) {
+      if (after.has(id)) continue;
+      const g = plans.find(g=>g.steps.some(s=>s.seedSync===id));
+      if (!g) { missing++; continue; }
+      const i = g.steps.findIndex(s=>s.seedSync===id);
+      const step = {...g.steps[i],ok:0,seedTrack:r.track||id};
+      delete step.seedSync;
+      update(g,i,step,false);
+    }
+    for (const [id,r] of after) {
+      if (before.has(id)) continue;
+      const matches = [];
+      for (const g of plans) {
+        const steps = (changes.get(g)||g).steps;
+        steps.forEach((s,i)=>{
+          if (s.ok || s.t!==r.type || (s.t==='seed' && s.x!==r.count) ||
+              (s.t==='drink' && (s.d||'Unknown')!==r.drink)) return;
+          // 旧版取消勾选后没有跟踪号，只匹配唯一的同部位、同序号、同操作步骤。
+          if (s.seedTrack ? s.seedTrack===(r.track||id) : !r.track && i===r.index)
+            matches.push({g,i,s});
+        });
+      }
+      if (matches.length!==1) { missing++; continue; }
+      const {g,i,s} = matches[0];
+      update(g,i,{...s,ok:1,seedSync:id,seedTrack:r.track||id},true);
+    }
+    let gears = GEARS, dones = DONE;
+    if (changes.size) {
+      gears = [];
+      dones = [];
+      const completed = new Set(DONE);
+      for (const g of [...GEARS,...DONE]) {
+        const next = changes.get(g);
+        if (!next) { (completed.has(g)?dones:gears).push(g); continue; }
+        if (allDone(next)) {
+          dones.push({...next,main:next.plan?.main||'',subs:next.plan?.subs||[],_k:'done_'+uid()});
+          if (!completed.has(g)) notes.push(tr('移入已完成','Move to completed'));
+        } else {
+          delete next.finishIndex;
+          gears.push(next);
+          if (completed.has(g)) notes.push(tr('退回待完成','Return to pending'));
+        }
+      }
+    }
+    if (missing) notes.push(tr('有 '+missing+' 个步骤无法匹配，仅还原其种子。',
+      missing+' unmatched steps. Only their seed changes will be restored.'));
+    return {gears,dones,notes,changes};
+  }
+
+  function restore(target) {
+    const db = D.load();
+    const history = db.seedHistory || [], row = displayed[target];
+    const key = row.key, item = db.gear[key];
+    const latest = history.slice().reverse().find(r=>r.key===key);
+    if (!item || !latest || (item.seed??null)!==latest.after ||
+        JSON.stringify(displayed)!==JSON.stringify(history) || progressSnapshot!==localStorage.getItem(STORE_KEY)) {
+      showHistory();
+      alert(tr('装备或进度已变化，请核对最新记录后再试。','Gear or progress changed. Review the updated records and retry.'));
+      return;
+    }
+    const progress = restoredProgress(db,key,target);
+    const closeEditor = $('#modal').classList.contains('on') && progress.changes.has(S.editing?.gear);
+    const later = history.slice(target+1).filter(r=>r.key===key).length;
+    const message = [
+      tr('将「'+item.name+'」还原到这次变更前？','Restore '+item.name+' to before this change?'),
+      hex(item.seed)+' → '+(row.before==null ? tr('未设置种子','No seed') : hex(row.before)),
+      later ? tr('还会撤回该装备之后的 '+later+' 条变更。','Also reverts '+later+' later changes for this gear.') : '',
+      ...progress.notes,
+      closeEditor ? tr('当前编辑窗口将关闭，请先保存未提交的修改。','The editor will close. Save any pending edits first.') : ''
+    ].filter(Boolean).join('\n');
+    if (!confirm(message)) return;
+    history.push({kind:'restore',key,time:Date.now(),before:item.seed??null,after:row.before,target});
+    item.seed = row.before;
+    commit(db,key,progress.gears,progress.dones,true);
+    if (closeEditor) $('#modal').classList.remove('on');
+    if (S.view==='gearlib') GEARLIB.render();
+    if (currentKey===key && $('#gearDialog')) GEARLIB.refreshDialog(key);
+    render();
+    search.value = '';
+    showHistory();
+    $('#seedLogScroll').scrollTop = 0;
+  }
+  $('#seedLogRows').onclick = e=>{
+    const btn = e.target.closest('[data-restore]');
+    if (!btn) return;
+    try { restore(Number(btn.dataset.restore)); }
+    catch (err) { alert(tr('无法还原，','Could not restore. ')+err.message); }
+  };
   function showHistory() {
     const db = D.load();
     const title = focusedKey ? (db.gear[focusedKey]?.name || focusedKey)+' · ' : '';
     $('#seedLogTitle').textContent = title+tr('种子变更记录','Seed history');
     const query = search.value.trim().toLowerCase();
     const names = {head:tr('头','Head'),clothes:tr('身','Body'),shoes:tr('脚','Shoes')};
-    const rows = (db.seedHistory || []).slice().reverse().filter(r=>
+    displayed = db.seedHistory || [];
+    progressSnapshot = localStorage.getItem(STORE_KEY);
+    const latest = new Map(), positions = new Map();
+    displayed.forEach((r,i)=>{ latest.set(r.key,r); positions.set(r,i); });
+    const rows = displayed.slice().reverse().filter(r=>
       (!focusedKey || r.key===focusedKey) &&
       (!query || [r.key,hex(r.before),hex(r.after)].join(' ').toLowerCase().includes(query)));
     $('#seedLogCount').textContent = tr('共 '+rows.length+' 条',rows.length+' records');
@@ -189,10 +336,15 @@
       const name = item ? names[item.slot]+' · '+item.name : r.key;
       const time = new Date(r.time);
       const detail = r.index == null ? '' : tr('第 '+(r.index+1)+' 步','Step '+(r.index+1));
+      const last = latest.get(r.key);
+      const action = last===r ? tr('撤销','Undo') : tr('回到变更前','Restore prior');
+      const valid = r.before===null || (Number.isInteger(r.before) && r.before>=0 && r.before<=0xffffffff);
+      const button = item && valid && (item.seed??null)===last.after
+        ? '<button type="button" class="ghost'+(last===r?'':' earlier')+'" data-restore="'+positions.get(r)+'">'+action+'</button>' : '—';
       return '<tr><td><time>'+esc(time.toLocaleDateString())+'<small>'+esc(time.toLocaleTimeString())+
         '</small></time></td><td>'+esc(name)+'</td><td>'+esc(describe(r))+'<small>'+esc(detail)+
-        '</small></td><td class="mono">'+hex(r.before)+'</td><td class="mono seed-result">'+hex(r.after)+'</td></tr>';
-    }).join('') || '<tr><td colspan="5" class="hint">'+tr('暂无匹配的种子变更记录','No matching changes')+'</td></tr>';
+        '</small></td><td class="mono">'+hex(r.before)+'</td><td class="mono seed-result">'+hex(r.after)+'</td><td>'+button+'</td></tr>';
+    }).join('') || '<tr><td colspan="6" class="hint">'+tr('暂无匹配的种子变更记录','No matching changes')+'</td></tr>';
     $('#seedLogMore').hidden = rows.length<=limit;
   }
   function setScope(current) {
